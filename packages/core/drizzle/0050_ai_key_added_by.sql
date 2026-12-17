@@ -1,0 +1,3 @@
+ALTER TABLE "account_settings" ADD COLUMN "anthropic_key_added_by" text;--> statement-breakpoint
+ALTER TABLE "account_settings" ADD COLUMN "anthropic_key_added_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "account_settings" ADD CONSTRAINT "account_settings_anthropic_key_added_by_user_id_fk" FOREIGN KEY ("anthropic_key_added_by") REFERENCES "public"."user"("id") ON DELETE set null ON UPDATE no action;

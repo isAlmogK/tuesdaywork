@@ -1,0 +1,2 @@
+ALTER TABLE "my_work_days" DROP CONSTRAINT "my_work_days_user_id_day_pk";--> statement-breakpoint
+ALTER TABLE "my_work_days" ADD CONSTRAINT "my_work_days_account_id_user_id_day_pk" PRIMARY KEY("account_id","user_id","day");

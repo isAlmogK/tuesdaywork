@@ -1,0 +1,4 @@
+{
+  "//": "The demo scripts are ES modules (top-level await, import.meta); the web app package itself is not.",
+  "type": "module"
+}

@@ -1,0 +1,1 @@
+ALTER TABLE "team_plans" ADD COLUMN "mailbox_limit" integer;

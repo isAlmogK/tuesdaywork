@@ -1,0 +1,2 @@
+ALTER TABLE "files" DROP CONSTRAINT "files_item_column";--> statement-breakpoint
+ALTER TABLE "files" ADD CONSTRAINT "files_item_column" CHECK ("files"."column_id" is null or "files"."item_id" is not null);

@@ -1,0 +1,67 @@
+name: CI
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: tuesday
+          POSTGRES_DB: tuesday_test
+        ports: ["5433:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgres://postgres:tuesday@localhost:5433/tuesday_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with: { version: 10 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm test
+  e2e:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: tuesday
+          POSTGRES_DB: tuesday_test
+        ports: ["5433:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgres://postgres:tuesday@localhost:5433/tuesday_test
+      # next build loads route modules, and core.ts needs DATABASE_URL; drizzle-kit migrates it too.
+      DATABASE_URL: postgres://postgres:tuesday@localhost:5433/tuesday_test
+      BETTER_AUTH_SECRET: ci-e2e-only-secret-0123456789abcdef0123
+      BETTER_AUTH_URL: http://localhost:3100
+      TUESDAY_E2E: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with: { version: 10 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @tuesday/core db:migrate
+      - run: pnpm --filter @tuesday/web exec playwright install --with-deps chromium
+      - run: pnpm --filter @tuesday/web build
+      # Playwright's web server runs next start on port 3100 with TUESDAY_E2E=1.
+      - run: pnpm --filter @tuesday/web e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: |
+            apps/web/playwright-report
+            apps/web/test-results
+          retention-days: 7

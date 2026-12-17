@@ -1,0 +1,373 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * Tuesday design tokens. What each one is for, and where colour may go, is in DESIGN.md at the repo root.
+ * Components use these variables (or the Tailwind colours mapped below), never raw colours.
+ * app/tokens.test.ts checks that every text token passes 4.5:1 on its fill, in light and dark.
+ */
+:root {
+  --radius: 0.5rem;
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.31 0.014 265);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.31 0.014 265);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.31 0.014 265);
+  --primary: oklch(0.555 0.17 259);
+  --primary-foreground: oklch(1 0 0);
+  --secondary: oklch(0.965 0.004 255);
+  --secondary-foreground: oklch(0.31 0.014 265);
+  --muted: oklch(0.965 0.004 255);
+  --muted-foreground: oklch(0.52 0.018 265);
+  --accent: oklch(0.95 0.006 255);
+  --accent-foreground: oklch(0.31 0.014 265);
+  --destructive: oklch(0.56 0.19 25);
+  --border: oklch(0.92 0.006 255);
+  --input: oklch(0.88 0.008 255);
+  --ring: oklch(0.555 0.17 259);
+
+  /* App surfaces: the sidebar and headers sit one step below the white page. */
+  --sidebar: oklch(0.972 0.004 255);
+  --sidebar-foreground: oklch(0.45 0.016 265);
+  --sidebar-active: oklch(0.925 0.006 255);
+  --header-bg: oklch(0.972 0.004 255);
+  --grid-line: oklch(0.93 0.005 255);
+  --row-hover: oklch(0.975 0.004 255);
+  --row-selected: oklch(0.955 0.02 259);
+  --cell-focus: oklch(0.555 0.17 259);
+  --shadow-edge: oklch(0.31 0.014 265 / 14%);
+
+  /* Label palette. Soft: a tint and its text, for tags, dropdowns and chips. Solid: a fill and its text, for status and priority. */
+  --label-blue: oklch(0.93 0.045 255);
+  --label-blue-fg: oklch(0.45 0.13 255);
+  --label-blue-solid: oklch(0.55 0.16 255);
+  --label-blue-on: oklch(1 0 0);
+  --label-green: oklch(0.93 0.05 150);
+  --label-green-fg: oklch(0.45 0.12 150);
+  --label-green-solid: oklch(0.535 0.14 150);
+  --label-green-on: oklch(1 0 0);
+  --label-orange: oklch(0.93 0.055 60);
+  --label-orange-fg: oklch(0.5 0.13 55);
+  --label-orange-solid: oklch(0.78 0.15 65);
+  --label-orange-on: oklch(0.28 0.05 55);
+  --label-red: oklch(0.93 0.045 25);
+  --label-red-fg: oklch(0.5 0.16 25);
+  --label-red-solid: oklch(0.56 0.19 25);
+  --label-red-on: oklch(1 0 0);
+  --label-purple: oklch(0.93 0.045 300);
+  --label-purple-fg: oklch(0.47 0.14 300);
+  --label-purple-solid: oklch(0.54 0.17 300);
+  --label-purple-on: oklch(1 0 0);
+  --label-pink: oklch(0.93 0.045 350);
+  --label-pink-fg: oklch(0.5 0.15 350);
+  --label-pink-solid: oklch(0.56 0.18 355);
+  --label-pink-on: oklch(1 0 0);
+  --label-teal: oklch(0.93 0.04 195);
+  --label-teal-fg: oklch(0.45 0.09 195);
+  --label-teal-solid: oklch(0.54 0.09 195);
+  --label-teal-on: oklch(1 0 0);
+  --label-yellow: oklch(0.95 0.06 95);
+  --label-yellow-fg: oklch(0.5 0.1 85);
+  --label-yellow-solid: oklch(0.87 0.15 95);
+  --label-yellow-on: oklch(0.3 0.05 85);
+  --label-indigo: oklch(0.93 0.04 278);
+  --label-indigo-fg: oklch(0.46 0.15 278);
+  --label-indigo-solid: oklch(0.51 0.16 278);
+  --label-indigo-on: oklch(1 0 0);
+  --label-lime: oklch(0.94 0.06 130);
+  --label-lime-fg: oklch(0.47 0.11 135);
+  --label-lime-solid: oklch(0.8 0.17 130);
+  --label-lime-on: oklch(0.29 0.06 135);
+  --label-amber: oklch(0.94 0.05 80);
+  --label-amber-fg: oklch(0.5 0.105 70);
+  --label-amber-solid: oklch(0.83 0.15 80);
+  --label-amber-on: oklch(0.29 0.05 70);
+  --label-cyan: oklch(0.93 0.04 215);
+  --label-cyan-fg: oklch(0.46 0.08 220);
+  --label-cyan-solid: oklch(0.78 0.11 215);
+  --label-cyan-on: oklch(0.28 0.05 220);
+  --label-sky: oklch(0.93 0.035 237);
+  --label-sky-fg: oklch(0.46 0.1 240);
+  --label-sky-solid: oklch(0.55 0.12 240);
+  --label-sky-on: oklch(1 0 0);
+  --label-violet: oklch(0.93 0.035 290);
+  --label-violet-fg: oklch(0.48 0.18 290);
+  --label-violet-solid: oklch(0.55 0.2 290);
+  --label-violet-on: oklch(1 0 0);
+  --label-rose: oklch(0.93 0.035 10);
+  --label-rose-fg: oklch(0.5 0.16 10);
+  --label-rose-solid: oklch(0.56 0.19 10);
+  --label-rose-on: oklch(1 0 0);
+  --label-gray: oklch(0.93 0.005 255);
+  --label-gray-fg: oklch(0.4 0.012 255);
+  --label-gray-solid: oklch(0.55 0.012 255);
+  --label-gray-on: oklch(1 0 0);
+  --timeline-track: oklch(0.42 0.012 260);
+  --timeline-track-on: oklch(1 0 0);
+}
+
+/* Dark: a tinted navy ladder. Raised layers (cards, popovers) are lighter; solids are a step deeper. */
+.dark {
+  --background: oklch(0.2 0.02 262);
+  --foreground: oklch(0.93 0.01 262);
+  --card: oklch(0.23 0.022 262);
+  --card-foreground: oklch(0.93 0.01 262);
+  --popover: oklch(0.26 0.022 262);
+  --popover-foreground: oklch(0.93 0.01 262);
+  --primary: oklch(0.7 0.14 259);
+  --primary-foreground: oklch(0.18 0.03 262);
+  --secondary: oklch(0.26 0.022 262);
+  --secondary-foreground: oklch(0.93 0.01 262);
+  --muted: oklch(0.26 0.022 262);
+  --muted-foreground: oklch(0.72 0.02 262);
+  --accent: oklch(0.28 0.024 262);
+  --accent-foreground: oklch(0.93 0.01 262);
+  --destructive: oklch(0.68 0.18 25);
+  --border: oklch(1 0 0 / 9%);
+  --input: oklch(1 0 0 / 15%);
+  --ring: oklch(0.7 0.14 259);
+
+  --sidebar: oklch(0.18 0.018 262);
+  --sidebar-foreground: oklch(0.76 0.016 262);
+  --sidebar-active: oklch(0.27 0.022 262);
+  --header-bg: oklch(0.18 0.018 262);
+  --grid-line: oklch(1 0 0 / 7%);
+  --row-hover: oklch(0.23 0.022 262);
+  --row-selected: oklch(0.29 0.05 259);
+  --cell-focus: oklch(0.7 0.14 259);
+  --shadow-edge: oklch(0 0 0 / 45%);
+
+  --label-blue: oklch(0.32 0.06 255);
+  --label-blue-fg: oklch(0.86 0.07 255);
+  --label-blue-solid: oklch(0.52 0.15 255);
+  --label-blue-on: oklch(1 0 0);
+  --label-green: oklch(0.32 0.06 150);
+  --label-green-fg: oklch(0.86 0.09 150);
+  --label-green-solid: oklch(0.51 0.13 150);
+  --label-green-on: oklch(1 0 0);
+  --label-orange: oklch(0.34 0.06 55);
+  --label-orange-fg: oklch(0.87 0.09 60);
+  --label-orange-solid: oklch(0.74 0.14 65);
+  --label-orange-on: oklch(0.24 0.04 55);
+  --label-red: oklch(0.33 0.07 25);
+  --label-red-fg: oklch(0.86 0.08 25);
+  --label-red-solid: oklch(0.53 0.18 25);
+  --label-red-on: oklch(1 0 0);
+  --label-purple: oklch(0.32 0.06 300);
+  --label-purple-fg: oklch(0.86 0.07 300);
+  --label-purple-solid: oklch(0.51 0.16 300);
+  --label-purple-on: oklch(1 0 0);
+  --label-pink: oklch(0.33 0.06 350);
+  --label-pink-fg: oklch(0.87 0.07 350);
+  --label-pink-solid: oklch(0.53 0.17 355);
+  --label-pink-on: oklch(1 0 0);
+  --label-teal: oklch(0.32 0.05 195);
+  --label-teal-fg: oklch(0.86 0.06 195);
+  --label-teal-solid: oklch(0.52 0.085 195);
+  --label-teal-on: oklch(1 0 0);
+  --label-yellow: oklch(0.35 0.06 90);
+  --label-yellow-fg: oklch(0.9 0.09 95);
+  --label-yellow-solid: oklch(0.82 0.14 95);
+  --label-yellow-on: oklch(0.26 0.04 85);
+  --label-indigo: oklch(0.32 0.06 278);
+  --label-indigo-fg: oklch(0.86 0.07 278);
+  --label-indigo-solid: oklch(0.49 0.15 278);
+  --label-indigo-on: oklch(1 0 0);
+  --label-lime: oklch(0.33 0.06 130);
+  --label-lime-fg: oklch(0.88 0.1 130);
+  --label-lime-solid: oklch(0.76 0.16 130);
+  --label-lime-on: oklch(0.25 0.05 135);
+  --label-amber: oklch(0.34 0.06 75);
+  --label-amber-fg: oklch(0.88 0.09 80);
+  --label-amber-solid: oklch(0.78 0.14 80);
+  --label-amber-on: oklch(0.25 0.04 70);
+  --label-cyan: oklch(0.32 0.05 215);
+  --label-cyan-fg: oklch(0.86 0.07 215);
+  --label-cyan-solid: oklch(0.74 0.11 215);
+  --label-cyan-on: oklch(0.24 0.04 220);
+  --label-sky: oklch(0.32 0.06 237);
+  --label-sky-fg: oklch(0.86 0.07 237);
+  --label-sky-solid: oklch(0.52 0.12 240);
+  --label-sky-on: oklch(1 0 0);
+  --label-violet: oklch(0.32 0.07 290);
+  --label-violet-fg: oklch(0.86 0.07 290);
+  --label-violet-solid: oklch(0.52 0.19 290);
+  --label-violet-on: oklch(1 0 0);
+  --label-rose: oklch(0.33 0.07 10);
+  --label-rose-fg: oklch(0.86 0.07 10);
+  --label-rose-solid: oklch(0.53 0.18 10);
+  --label-rose-on: oklch(1 0 0);
+  --label-gray: oklch(0.3 0.012 262);
+  --label-gray-fg: oklch(0.85 0.01 262);
+  --label-gray-solid: oklch(0.5 0.012 262);
+  --label-gray-on: oklch(1 0 0);
+  --timeline-track: oklch(0.4 0.014 262);
+  --timeline-track-on: oklch(1 0 0);
+}
+
+/* The marketing site (app/(site)): light only. One saturated field (the final call); sections open with a group-style bar (DESIGN.md). */
+.site {
+  --site-field-blue: oklch(0.5 0.19 262);
+  --site-field-blue-on: oklch(1 0 0);
+  --site-display: 2.5rem;
+  --site-lede: 1.1875rem;
+  --site-title: 1.75rem;
+  /* The app's larger type scale (below) is for the app; the site keeps the sizes it was designed at. */
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1rem;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.25rem;
+  --text-xl: 1.25rem;
+  --text-xl--line-height: 1.75rem;
+}
+@media (min-width: 768px) { .site { --site-display: 3.75rem; --site-lede: 1.375rem; --site-title: 2.5rem; } }
+@media (min-width: 1280px) { .site { --site-display: 4.75rem; } }
+/* The site's browser surfaces: anchors land below the sticky bar, selection in the primary's tint. */
+html:has(.site) { scroll-behavior: smooth; }
+.site [id] { scroll-margin-top: 5rem; }
+.site ::selection { background: color-mix(in oklch, var(--primary) 22%, transparent); }
+
+@theme inline {
+  --font-sans: var(--font-hanken), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono);
+  --color-site-blue: var(--site-field-blue);
+  --color-site-blue-on: var(--site-field-blue-on);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-active: var(--sidebar-active);
+  --color-header-bg: var(--header-bg);
+  --color-grid-line: var(--grid-line);
+  --color-row-hover: var(--row-hover);
+  --color-row-selected: var(--row-selected);
+  --color-cell-focus: var(--cell-focus);
+  /* 4px for cells, pills, inputs and buttons; 8px for popovers, menus, dialogs and the item panel. */
+  --radius-sm: 0.25rem;
+  --radius-md: 0.25rem;
+  --radius-lg: 0.5rem;
+  --radius-xl: 0.5rem;
+}
+
+/* Type scale (2026-11-27; why: DESIGN.md): body and cells 16/24, secondary 14/20,
+   page titles 24/32. Hanken Grotesk's small x-height reads about a pixel smaller than Inter or Figtree. */
+@theme {
+  --text-sm: 1rem;
+  --text-sm--line-height: 1.5rem;
+  --text-xs: 0.875rem;
+  --text-xs--line-height: 1.25rem;
+  --text-xl: 1.5rem;
+  --text-xl--line-height: 2rem;
+}
+
+/* Inline padding of every table cell (renderers, editors, summaries). */
+@utility px-cell {
+  padding-inline: 0.75rem;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply font-sans;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  /* Tailwind v4 dropped the pointer on buttons; everything clickable shows it again (utilities can still override). */
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  [role="tab"]:not([aria-disabled="true"]),
+  [role="radio"]:not([aria-disabled="true"]),
+  [role="menuitem"]:not([aria-disabled="true"]),
+  [role="option"]:not([aria-disabled="true"]),
+  summary,
+  select:not(:disabled),
+  input[type="checkbox"]:not(:disabled),
+  input[type="radio"]:not(:disabled),
+  label:has(> input[type="checkbox"], > input[type="radio"]) {
+    cursor: pointer;
+  }
+}
+
+/* Empty-state pictures (components/empty-art.tsx): play once, transform and opacity only. Reduced motion (below)
+   shortens them to nothing, and fill-mode both leaves the end state. */
+.empty-art * { transform-box: fill-box; }
+.empty-drop { animation: empty-drop 420ms cubic-bezier(0.2, 0.8, 0.2, 1) both; transform-origin: center; }
+.empty-pop { animation: empty-pop 260ms cubic-bezier(0.2, 0.8, 0.2, 1) both; transform-origin: center; }
+.empty-grow { animation: empty-grow 360ms cubic-bezier(0.2, 0.8, 0.2, 1) both; transform-origin: left center; }
+.empty-out { animation: empty-out 200ms ease-out both; }
+@keyframes empty-drop { from { opacity: 0; transform: translateY(-14px); } to { opacity: 1; transform: none; } }
+@keyframes empty-pop { from { opacity: 0; transform: scale(0.5); } to { opacity: 1; transform: none; } }
+@keyframes empty-grow { from { opacity: 0; transform: scaleX(0.2); } to { opacity: 1; transform: none; } }
+@keyframes empty-out { from { opacity: 1; } to { opacity: 0; } }
+
+/* A status or priority cell whose value just changed: the new fill wipes in from the left. */
+@keyframes label-sweep {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+.label-sweep { animation: label-sweep 200ms ease-out; }
+
+/* Motion (DESIGN.md): 100–150ms for hover and state changes, 200ms for the item panel, and none on request. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  /* Empty-state pictures stagger with inline delays: drop them so the end state shows at once. */
+  .empty-art * { animation-delay: 0ms !important; }
+}
+
+/* Rendered markdown (components/markdown.tsx). Item chips keep their own look. */
+.markdown { font-size: 1rem; line-height: 1.6; overflow-wrap: anywhere; }
+.markdown > * + * { margin-top: 0.75em; }
+.markdown h1 { font-size: 1.5rem; font-weight: 600; margin-top: 1.25em; }
+.markdown h2 { font-size: 1.25rem; font-weight: 600; margin-top: 1.25em; }
+.markdown h3 { font-size: 1.0625rem; font-weight: 600; margin-top: 1em; }
+.markdown ul { list-style: disc; padding-left: 1.5em; }
+.markdown ol { list-style: decimal; padding-left: 1.5em; }
+.markdown li + li { margin-top: 0.25em; }
+.markdown a:not([data-item-chip]) { color: var(--primary); text-decoration: underline; text-underline-offset: 2px; }
+.markdown code { font-family: var(--font-mono); font-size: 0.875em; background: var(--muted); padding: 0.1em 0.3em; border-radius: 4px; }
+.markdown pre { background: var(--muted); padding: 0.75em 1em; border-radius: 6px; overflow-x: auto; }
+.markdown pre code { background: none; padding: 0; }
+.markdown blockquote { border-left: 3px solid var(--border); padding-left: 1em; color: var(--muted-foreground); }
+.markdown table { border-collapse: collapse; }
+.markdown th, .markdown td { border: 1px solid var(--border); padding: 0.25em 0.5em; }
+.markdown hr { border-color: var(--border); }
+.markdown input[type="checkbox"] { margin-right: 0.4em; }
+
+/* The live doc editor (docs/live-editor.tsx) shares the look above, plus what editing needs. */
+.markdown p.is-editor-empty:first-child::before { content: attr(data-placeholder); float: left; height: 0; pointer-events: none; color: var(--muted-foreground); }
+.markdown ul[data-type="taskList"] { list-style: none; padding-left: 0.25em; }
+.markdown ul[data-type="taskList"] li { display: flex; align-items: flex-start; gap: 0.4em; }
+.markdown ul[data-type="taskList"] li > label { flex: none; user-select: none; }
+.markdown ul[data-type="taskList"] li > div { flex: 1; min-width: 0; }
+.markdown .tableWrapper { overflow-x: auto; }
+.markdown th { font-weight: 600; text-align: left; }
+.markdown .selectedCell { background: var(--accent); }
+.markdown .ProseMirror-selectednode > [data-item-chip], .markdown [data-md-image].ProseMirror-selectednode { outline: 2px solid var(--ring); outline-offset: 1px; border-radius: 6px; }

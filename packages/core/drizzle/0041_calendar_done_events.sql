@@ -1,0 +1,1 @@
+ALTER TABLE "google_calendar_connections" ADD COLUMN "done_events" jsonb DEFAULT '[]'::jsonb NOT NULL;

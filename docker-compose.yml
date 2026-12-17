@@ -1,0 +1,14 @@
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_PASSWORD: tuesday
+      POSTGRES_DB: tuesday
+    ports:
+      # Only this computer: the password below is for local use.
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - ./docker/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - tuesday-db:/var/lib/postgresql/data
+volumes:
+  tuesday-db:

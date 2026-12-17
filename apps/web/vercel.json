@@ -1,0 +1,6 @@
+{
+  "regions": ["iad1"],
+  "buildCommand": "pnpm run vercel-build",
+  "crons": [{ "path": "/api/cron/jobs", "schedule": "* * * * *" }, { "path": "/api/cron/hourly", "schedule": "7 * * * *" }],
+  "git": { "deploymentEnabled": { "main": true, "**": false } }
+}

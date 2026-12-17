@@ -1,0 +1,52 @@
+{
+  "name": "@tuesday/core",
+  "version": "0.0.0",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./errors": "./src/runtime/errors.ts",
+    "./appearance": "./src/appearance.ts",
+    "./automation-text": "./src/automation-text.ts",
+    "./form-text": "./src/form-text.ts",
+    "./my-work-merge": "./src/my-work-merge.ts",
+    "./computed": "./src/computed/index.ts",
+    "./email-text": "./src/email-text.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate",
+    "waitlist:setup": "tsx scripts/setup-waitlist.ts",
+    "access:grant": "tsx scripts/access.ts grant",
+    "access:revoke": "tsx scripts/access.ts revoke",
+    "access:list": "tsx scripts/access.ts list",
+    "plan:list": "tsx scripts/plan.ts list",
+    "plan:activate": "tsx scripts/plan.ts activate",
+    "plan:extend": "tsx scripts/plan.ts extend",
+    "plan:free": "tsx scripts/plan.ts free"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.8.0",
+    "@aws-sdk/client-s3": "^3.1178.0",
+    "@aws-sdk/s3-request-presigner": "^3.1178.0",
+    "@better-auth/cimd": "^1.7.23",
+    "@better-auth/mcp": "^1.7.23",
+    "@better-auth/oauth-provider": "^1.7.23",
+    "better-auth": "^1.7.23",
+    "drizzle-orm": "^0.45.4",
+    "exceljs": "4.4.0",
+    "pg": "^8.23.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "@types/pg": "^8.23.1",
+    "drizzle-kit": "^0.31.11",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.0"
+  }
+}

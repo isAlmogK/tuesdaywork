@@ -1,0 +1,1 @@
+ALTER TABLE "my_work_items" DROP COLUMN "pinned";
