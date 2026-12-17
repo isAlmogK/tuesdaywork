@@ -112,7 +112,9 @@ test("a board has no Form tab until Add view → Form, and Delete form takes it 
   await expect(page).toHaveURL(/view=form/);
   await expect(page).toHaveURL(/form=[0-9a-f-]{36}/);
   await expect(viewTab(page, "Form")).toHaveAttribute("aria-selected", "true");
-  // Add view no longer offers Form (Calendar is still there).
+  // Add view no longer offers Form (Calendar is still there). The first menu must be gone: while it fades out, it takes
+  // focus back to its button, which closes a menu opened in the meantime.
+  await expect(page.getByRole("menu")).toHaveCount(0);
   await page.getByRole("button", { name: "Add view" }).click();
   await expect(page.getByRole("menuitem", { name: "Calendar" })).toBeVisible();
   await expect(page.getByRole("menuitem", { name: "Form" })).toHaveCount(0);

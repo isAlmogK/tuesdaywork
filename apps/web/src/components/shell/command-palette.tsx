@@ -33,6 +33,8 @@ export function CommandPalette({ workspaces, teamId }: { workspaces: SidebarWork
   const router = useRouter();
   const { resolvedTheme, setTheme } = useTheme();
   const [open, setOpen] = useState(false);
+  /** Counts openings. Each one mounts a new dialog: one that is still fading out would reopen without taking focus. */
+  const [opening, setOpening] = useState(0);
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState("");
   const [recent, setRecent] = useState<PaletteEntry[]>([]);
@@ -53,6 +55,9 @@ export function CommandPalette({ workspaces, teamId }: { workspaces: SidebarWork
   openRef.current = open;
   function show() {
     if (openRef.current) return;
+    // Mounting a new dialog ends the fading one, whose onCloseAutoFocus must not run a command over this one.
+    pending.current = null;
+    setOpening((n) => n + 1);
     setQuery("");
     setSelected("");
     setSearch(null);
@@ -197,6 +202,7 @@ export function CommandPalette({ workspaces, teamId }: { workspaces: SidebarWork
   return (
     <Dialog open={open} onOpenChange={(next) => (next ? show() : close())}>
       <DialogContent
+        key={opening}
         showCloseButton={false}
         aria-describedby={undefined}
         className="top-16 translate-y-0 gap-0 overflow-hidden rounded-lg p-0 sm:top-24 sm:max-w-[40rem]"
