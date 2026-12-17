@@ -111,11 +111,15 @@ export const META = {
   canonical: "https://tuesdaywork.com/",
 } as const;
 
+/** The project on GitHub (its issues are Help's fallback on a self-hosted server). */
+export const GITHUB_URL = "https://github.com/isAlmogK/tuesdaywork";
+
 export const HERO = {
   eyebrow: "Open-source alternative to monday.com, Asana and ClickUp",
   title: "Work management and a sales CRM in one, with the AI you already use.",
   sub: `Boards, automations, forms and docs, plus a sales pipeline that turns email replies into leads. Claude, Cursor and Codex connect through MCP and do real work on your boards, with no AI add-on to buy. Free to self-host, or ${usd(team.yearly)} a month for a team of up to ${team.members}.`,
   proof: "Open source (AGPL) · Free to self-host · Import from monday.com",
+  code: { label: "Code on GitHub", href: GITHUB_URL },
   pricing: "See pricing",
   demoLabel: "A Launch board in Tuesday. Claude adds five launch tasks with owners and dates, and their statuses fill in.",
 } as const;
@@ -195,6 +199,7 @@ export const NAV = {
   caseStudy: { label: "Case study", href: CASE_STUDY_PATH },
   compare: "Compare",
   contact: { label: "Contact", href: "/contact" },
+  github: { label: "GitHub", href: GITHUB_URL },
   signIn: "Sign in",
   menu: "Menu",
   label: "Main",
@@ -208,9 +213,6 @@ export const VS_LINKS = [
   { slug: "trello", label: "Tuesday vs Trello" },
   { slug: "notion", label: "Tuesday vs Notion" },
 ] as const;
-
-/** The project on GitHub (its issues are Help's fallback on a self-hosted server). */
-export const GITHUB_URL = "https://github.com/isAlmogK/tuesdaywork";
 
 export const SECTIONS = {
   agents: {
@@ -586,7 +588,7 @@ export const SECTIONS = {
 export const FAQ: { q: string; a: string }[] = [
   {
     q: "Is it really open source?",
-    a: "Yes. Tuesday is licensed under AGPL-3.0: you can read the code, run it and change it. If you offer a changed version to others as a service, the licence asks you to share those changes. The repository goes public on GitHub at launch.",
+    a: "Yes. Tuesday is licensed under AGPL-3.0: you can read the code, run it and change it. If you offer a changed version to others as a service, the licence asks you to share those changes. The code is on GitHub.",
   },
   {
     q: "What does the cloud cost?",

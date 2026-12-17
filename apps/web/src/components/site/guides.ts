@@ -112,7 +112,7 @@ export const GUIDES: Record<GuideSlug, Guide> = {
       },
       {
         title: "How it goes",
-        body: "The code goes public at launch. Then:",
+        body: "The repository has the full guide. In short:",
         steps: [
           "Get the code from GitHub.",
           "Create a Postgres database for Tuesday.",
@@ -120,7 +120,7 @@ export const GUIDES: Record<GuideSlug, Guide> = {
           "Run the migrations.",
           "Build the app and start it.",
         ],
-        code: "pnpm install\nDATABASE_URL=<your database> pnpm --filter @tuesday/core db:migrate\npnpm --filter @tuesday/web build\npnpm --filter @tuesday/web start",
+        code: "git clone https://github.com/isAlmogK/tuesdaywork.git tuesday\ncd tuesday\npnpm install\nDATABASE_URL=<your database> pnpm --filter @tuesday/core db:migrate\npnpm --filter @tuesday/web build\npnpm --filter @tuesday/web start",
       },
       {
         title: "What stays yours",

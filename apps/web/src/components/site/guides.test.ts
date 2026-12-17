@@ -64,12 +64,13 @@ test("/pricing explains the trial, what isn't charged for, and how to pay", () =
   expect(JSON.stringify(g.sections)).toMatch(/90 days/);
 });
 
-test("/self-hosted says the code goes public at launch, what it needs, and that nothing is limited", () => {
+test("/self-hosted says where the code is, what it needs, and that nothing is limited", () => {
   const g = GUIDES["self-hosted"];
   expect(g.title).toBe("Run Tuesday on your own server");
   expect(g.answer).toBe("Tuesday is open source under AGPL and free to self-host, with every feature and no member limit. It needs Node.js 22 or later and a Postgres database.");
   expect(g.sections.map((s) => s.title)).toEqual(["What you need", "How it goes", "What stays yours", "When the cloud is easier"]);
-  expect(JSON.stringify(g)).toContain("The code goes public at launch.");
+  expect(JSON.stringify(g)).not.toContain("at launch");
+  expect(g.sections[1].code).toContain("git clone https://github.com/isAlmogK/tuesdaywork.git tuesday");
   expect(JSON.stringify(g)).toContain("TUESDAY_PLANS");
   expect(g.faq.find((f) => /docker/i.test(f.q))?.a).toBe("Docker Compose starts Postgres today. An image for the app is next.");
 });

@@ -304,6 +304,10 @@ test("nav anchors match the sections the page renders, and /vs links cover the f
   expect(VS_LINKS.map((v) => v.slug)).toEqual(["monday", "asana", "clickup", "trello", "notion"]);
   // The case study has the place the FAQ had; the FAQ stays in the footer (owner, 2026-12-17).
   expect(NAV.caseStudy).toEqual({ label: "Case study", href: CASE_STUDY.path });
+  // The open-source repository, in the top bar and under the hero's buttons.
+  const repo = "https://github.com/isAlmogK/tuesdaywork";
+  expect(NAV.github).toEqual({ label: "GitHub", href: repo });
+  expect(HERO.code).toEqual({ label: "Code on GitHub", href: repo });
 });
 
 test("the founder's note is the owner's four paragraphs, with the Team price from PRICING", () => {

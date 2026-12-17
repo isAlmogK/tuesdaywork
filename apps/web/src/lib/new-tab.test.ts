@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
 import { CompareTable } from "@/components/site/compare-table";
 import { COMPARE } from "@/components/site/compare";
+import { Hero } from "@/components/site/hero";
 import { FounderNote } from "@/components/site/founder-note";
 import { LegalLink } from "@/components/site/legal";
 import { Pagetrail } from "@/components/site/pagetrail";
@@ -22,7 +23,7 @@ test("a link to another site opens in a new tab; our own pages, files, mail and 
 test("every link to another site on the public pages opens in a new tab", () => {
   const render = <P extends object>(c: ComponentType<P>, props: P) => renderToStaticMarkup(createElement(c, props));
   const markup = [
-    render(SiteFooter, {}), render(FounderNote, {}), render(Pagetrail, {}), render(Pricing, {}),
+    render(SiteFooter, {}), render(Hero, {}), render(FounderNote, {}), render(Pagetrail, {}), render(Pricing, {}),
     ...Object.values(COMPARE).map((rival) => render(CompareTable, { rival })),
     render(LegalLink, { href: "https://aki.ee", children: "x" }),
   ].join("");

@@ -1,4 +1,5 @@
 import { buttonVariants } from "@/components/ui/button";
+import { newTab } from "@/lib/new-tab";
 import { cn } from "@/lib/utils";
 import { HERO, SIGN_UP } from "./content";
 import { HeroBoardDemo } from "./demos/hero-board";
@@ -20,7 +21,7 @@ export function Hero() {
           <a href="#pricing" className={cn(buttonVariants({ variant: "outline" }), "h-11 px-5 text-base")}>{HERO.pricing}</a>
         </div>
         <p className="mt-4 text-[0.9375rem]">{SIGN_UP.note}</p>
-        <p className="mt-5 text-balance text-[0.9375rem] text-muted-foreground">{HERO.proof}</p>
+        <p className="mt-5 text-balance text-[0.9375rem] text-muted-foreground">{HERO.proof} · <a href={HERO.code.href} {...newTab(HERO.code.href)} className="rounded-sm underline underline-offset-4 outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50">{HERO.code.label}</a></p>
       </Container>
       <Container className="pt-14 pb-20 md:pt-16 md:pb-28">
         <HeroBoardDemo />

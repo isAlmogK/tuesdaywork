@@ -6,7 +6,7 @@ const guide = GUIDES["self-hosted"];
 
 export const metadata: Metadata = guideMetadata(guide);
 
-/** /self-hosted: what running Tuesday yourself needs and how it goes. The code goes public at launch. */
+/** /self-hosted: what running Tuesday yourself needs and how it goes. */
 export default function SelfHosted() {
   return <GuidePage guide={guide} />;
 }

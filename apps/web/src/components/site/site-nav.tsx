@@ -4,6 +4,7 @@ import { MenuIcon, XIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
+import { newTab } from "@/lib/new-tab";
 import { cn } from "@/lib/utils";
 import { CompareMenu } from "./compare-menu";
 import { NAV, VS_LINKS } from "./content";
@@ -45,6 +46,8 @@ export function SiteNav() {
           </ul>
         </nav>
         <div className="ml-auto hidden items-center gap-2 md:flex">
+          {/* Not at 1024 to 1279px, where the row is full, nor beside Menu, which has it. */}
+          <a href={NAV.github.href} {...newTab(NAV.github.href)} className={cn(navLink, "hidden xl:inline-flex")}>{NAV.github.label}</a>
           <Link href="/sign-in" className={navLink}>{NAV.signIn}</Link>
           <TrialLink source="nav" variant="outline" className="px-4 text-[0.9375rem]" />
         </div>
@@ -75,6 +78,9 @@ export function SiteNav() {
               ))}
               <li>
                 <Link href={NAV.contact.href} onClick={() => setOpen(false)} className={cn("flex h-12 items-center rounded-md text-base", focus)}>{NAV.contact.label}</Link>
+              </li>
+              <li>
+                <a href={NAV.github.href} {...newTab(NAV.github.href)} className={cn("flex h-12 items-center rounded-md text-base", focus)}>{NAV.github.label}</a>
               </li>
               <li className="md:hidden"><Link href="/sign-in" className={cn("flex h-12 items-center rounded-md text-base", focus)}>{NAV.signIn}</Link></li>
             </ul>
