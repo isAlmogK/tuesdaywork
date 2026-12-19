@@ -1,6 +1,6 @@
 export { createDb, type Db, type Tx } from "./db/client.ts";
 export * as schema from "./db/schema/index.ts";
-export { ACCOUNT_CLAIM, createAuth, mcpResourceUrl, OAUTH_PAGES, PLAN_LIMIT, PLAN_REQUIRED, type Auth, type AuthOptions } from "./auth/auth.ts";
+export { ACCOUNT_CLAIM, createAuth, mcpResourceUrl, OAUTH_PAGES, PLAN_LIMIT, PLAN_REQUIRED, type Auth, type AuthOptions, type NewTeam } from "./auth/auth.ts";
 export { bearerAccess, bearerIdentity } from "./auth/bearer.ts";
 export { grantTeams } from "./auth/grant-teams.ts";
 export { accessFromAccessTokenClaims, identityFromAccessTokenClaims, mcpResourceFor, mcpUnauthorized, noteOAuthUse, oauthGrantActive, recordOAuthUse, verifyOAuthAccess, verifyOAuthRequest } from "./auth/oauth.ts";

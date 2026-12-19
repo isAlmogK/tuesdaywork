@@ -7,7 +7,7 @@ import {
 } from "@tuesday/core";
 import type {
   ActionInput, ActionName, ActionOutput, Actor, AiRuntime, Auth, Db, EmailKind, EventBus, FileStorage, FormUpload, GoogleRuntime, LookupRuntime, MailboxRuntime, PublicFormResult, RunJobsResult,
-  PlansMode, RunOptions, SignupGate, SubmitMeta, SubmitResult, UnsubscribeResult, UploadClaims, Via,
+  NewTeam, PlansMode, RunOptions, SignupGate, SubmitMeta, SubmitResult, UnsubscribeResult, UploadClaims, Via,
 } from "@tuesday/core";
 import { resolveAppUrl } from "./app-url";
 import { readState, signState, type CalendarState } from "@/server/calendar-oauth";
@@ -37,6 +37,15 @@ export const signupGate: SignupGate = signupFromEnv(process.env);
  */
 export const plans: PlansMode = plansFromEnv(process.env);
 
+/** Files a new team on the owner's board once the response is sent, so signing up never waits for it. Outside a request: nothing. */
+function trackSignup(team: NewTeam): void {
+  try {
+    after(async () => (await import("./signups")).fileSignup(team));
+  } catch {
+    // after() throws outside a request (scripts and tests).
+  }
+}
+
 function createSingletons(): Singletons {
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error("DATABASE_URL is not set. Copy .env.example to .env at the repo root.");
@@ -49,6 +58,7 @@ function createSingletons(): Singletons {
     disableRateLimit: e2eEnabled(),
     signup: signupGate,
     plans,
+    onTeamCreated: trackSignup,
     turnstileSecret: turnstileSiteKey ? turnstileSecret : undefined,
   });
   return { db, bus: createEventBus(), auth };

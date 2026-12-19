@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
-import { expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { createAuth } from "../src/auth/auth.ts";
 import { grantAccess, revokeAccess, type SignupGate } from "../src/access/access.ts";
 import { invitation, member, user } from "../src/db/schema/auth.ts";
@@ -264,4 +264,38 @@ test("without a Turnstile secret (self-hosting, local) a sign-in link needs no c
   const { auth, sent } = captchaAuth();
   expect((await postMagicLink(auth)).status).toBe(200);
   expect(sent).toHaveLength(1);
+});
+
+describe("onTeamCreated", () => {
+  async function setup(plans: "cloud" | "off", onTeamCreated: NonNullable<Parameters<typeof createAuth>[1]["onTeamCreated"]>) {
+    let link = "";
+    const auth = createAuth(db, { baseURL: "http://localhost:3000", disableRateLimit: true, plans, onTeamCreated, sendMagicLink: async (_email, url) => { link = url; } });
+    const email = `${randomUUID()}@test.local`;
+    await auth.api.signInMagicLink({ body: { email, name: "Ana Levi" }, headers: new Headers() });
+    const res = await auth.api.magicLinkVerify({ query: { token: new URL(link).searchParams.get("token") ?? "" }, headers: new Headers(), asResponse: true });
+    const headers = new Headers({ cookie: res.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ") });
+    return { email, create: () => auth.api.createOrganization({ body: { name: "Acme", slug: randomUUID() }, headers }) };
+  }
+
+  test("is told the team and who made it", async () => {
+    const told: unknown[] = [];
+    const { email, create } = await setup("cloud", (team) => { told.push(team); });
+    const org = await create();
+    expect(told).toEqual([{ accountId: org!.id, teamName: "Acme", user: { id: expect.any(String), name: "Ana Levi", email } }]);
+  });
+
+  test("a failure in it never fails creating the team", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { create } = await setup("cloud", async () => { throw new Error("no board for ana@acme.test"); });
+    expect((await create())?.name).toBe("Acme");
+    expect(JSON.stringify(logged.mock.calls)).not.toContain("ana@acme.test");
+    logged.mockRestore();
+  });
+
+  test("is not called with plans off", async () => {
+    const told = vi.fn();
+    const { create } = await setup("off", told);
+    await create();
+    expect(told).not.toHaveBeenCalled();
+  });
 });

@@ -860,6 +860,16 @@ the owner's own Tuesday: a Contact requests board and a Support requests board, 
   when plans are off. The invoice request is also filed as a support item under the topic "Plans and invoices"; a failure
   to file never fails the request.
 
+### New sign-ups
+On Tuesday Cloud each new team becomes an
+item on the owner's New sign-ups board, and a rule on that board emails the owner.
+- `createAuth`'s `onTeamCreated` runs after the trial starts (so only with `TUESDAY_PLANS=cloud`); joining by invitation
+  doesn't count. `lib/core.ts` files the team in `after()`, so signing up never waits for it, and a failure is logged and
+  never fails creating the team.
+- `lib/signups.ts` (server only) sends through the form in `TUESDAY_SIGNUP_FORM` on the trusted path: the team's name, the
+  form's first email question, and hidden Text questions with the parameters `person` and `team` (the team's id). Logs
+  say why, never who. Unset: nothing is filed or logged.
+
 ## Security notes
 What the launch review added or fixed, so the next change keeps it.
 - **Rate limits.** Better Auth's limits are counted in the `rate_limit` table (migration `0058`: row-level security, no
@@ -1842,7 +1852,7 @@ replies, the Replies tab) and B (labels, rules, the summary).
   Production, and self-hosting anywhere but localhost, must set `BETTER_AUTH_URL` to the public address.
 - Secrets per environment: `BETTER_AUTH_SECRET`, `TUESDAY_SECRET_KEY` and `CRON_SECRET`.
 - Tuesday Cloud settings: `TUESDAY_PLANS=cloud` (set before the deploy that merges the plan work), `TUESDAY_CONTACT_EMAIL`,
-  `TUESDAY_CONTACT_FORM` and `TUESDAY_SUPPORT_FORM`. After the first deploy with plans on, run `plan:list` and check that
+  `TUESDAY_CONTACT_FORM`, `TUESDAY_SUPPORT_FORM` and `TUESDAY_SIGNUP_FORM`. After the first deploy with plans on, run `plan:list` and check that
   no team lacks a plan record.
 
 ## Site and sign-up

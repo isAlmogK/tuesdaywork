@@ -15,6 +15,9 @@ import { memberLimitRefusal, startTrial, trialInviteRefusal } from "../plans/sto
 import { withAccount } from "../runtime/tenant.ts";
 import { firstTeam, syncGrantTeams } from "./grant-teams.ts";
 
+/** A team that was just created, and who made it. */
+export interface NewTeam { accountId: string; teamName: string; user: { id: string; name: string; email: string } }
+
 export interface AuthOptions {
   sendMagicLink(email: string, url: string): Promise<void>;
   /** Called when an admin invites someone. Build the accept link from invitationId. */
@@ -32,6 +35,11 @@ export interface AuthOptions {
   signup?: SignupGate;
   /** TUESDAY_PLANS (plansFromEnv). cloud: a new team starts its 14-day trial (src/plans). Default off. */
   plans?: PlansMode;
+  /**
+   * Tuesday Cloud: told about each new team, once its trial has started, so the owner can see who signs up. Joining a
+   * team by invitation doesn't count. A failure is logged and never fails creating the team.
+   */
+  onTeamCreated?(team: NewTeam): void | Promise<void>;
   /**
    * Cloudflare Turnstile's secret key: asking for a sign-in link then needs a passed check (x-captcha-response), so a
    * bot can't make Tuesday email strangers. Unset (self-hosting, local): no check. Server calls (auth.api) skip it.
@@ -136,6 +144,12 @@ export function createAuth(db: Db, opts: AuthOptions) {
             organizationHooks: {
               afterCreateOrganization: async ({ organization, user }) => {
                 await startTrial(db, { accountId: organization.id, userId: user.id });
+                try {
+                  await opts.onTeamCreated?.({ accountId: organization.id, teamName: organization.name, user: { id: user.id, name: user.name, email: user.email } });
+                } catch (err) {
+                  // The error's name alone: its message could hold the person's address.
+                  console.error(`[tuesday] onTeamCreated failed (${err instanceof Error ? err.name : "error"})`);
+                }
               },
               beforeCreateInvitation: async ({ organization }) => {
                 await mustBeWorking(organization.id);
