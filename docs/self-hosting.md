@@ -7,11 +7,35 @@ Last run from a clean copy on 17 December 2026 (Node.js 22, pnpm 10, Postgres 19
 ## What you need
 
 - **A server** with Node.js 22 or later and pnpm 10.
-- **Postgres.** CI runs on 17.
+- **Postgres.** CI runs on 17. Run your own, or use a hosted one. We recommend [Neon](https://neon.com): Tuesday Cloud
+  runs on it, and [the steps are below](#use-neon-for-the-database).
 - **An SMTP account.** People sign in with a link sent by email, so a production server without SMTP lets nobody in.
 - **A web address with HTTPS,** through a reverse proxy such as Caddy or nginx.
 
+## Use Neon for the database
+
+[Neon](https://neon.com) is hosted Postgres: no database to install or upgrade, and you can restore it to an
+earlier moment. It is the database Tuesday Cloud runs on, so Tuesday is used on it every day.
+
+1. Create a project at [neon.com](https://neon.com), in the region nearest your server.
+2. **Skip step 1 below.** Neon makes the database, and its role may create roles, which is all Tuesday asks for.
+3. Open **Connect** in the Neon console and copy two addresses: the pooled one (its host has `-pooler` in it) and the
+   direct one.
+4. In `.env`, set `DATABASE_URL` to the pooled address.
+5. In step 3, run the migration with the direct address:
+
+```bash
+DATABASE_URL=<the direct address> pnpm --filter @tuesday/core db:migrate
+```
+
+**Choose a paid plan.** Tuesday looks for due automations and emails every few seconds, so the database never goes to
+sleep. Neon's Free plan includes enough compute for about 17 days of that a month, and then stops the database until
+the next month. The pay-as-you-go plan has no monthly minimum: the smallest size, running all month, was about $20 in
+December 2026.
+
 ## 1. Create the database
+
+On Neon, skip this step.
 
 Tuesday's database user owns the database and may create roles. The first migration makes a second role, `tuesday_app`,
 which row-level security uses to keep teams apart. The user does not need to be a superuser.

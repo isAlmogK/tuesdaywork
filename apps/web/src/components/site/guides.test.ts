@@ -72,6 +72,7 @@ test("/self-hosted says where the code is, what it needs, and that nothing is li
   expect(JSON.stringify(g)).not.toContain("at launch");
   expect(g.sections[1].code).toContain("git clone https://github.com/isAlmogK/tuesdaywork.git tuesday");
   expect(JSON.stringify(g)).toContain("TUESDAY_PLANS");
+  expect(g.sections[0].points?.find((p) => p.includes("Postgres"))).toMatch(/hosted one such as Neon/);
   expect(g.faq.find((f) => /docker/i.test(f.q))?.a).toBe("Docker Compose starts Postgres today. An image for the app is next.");
 });
 

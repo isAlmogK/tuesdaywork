@@ -105,7 +105,7 @@ export const GUIDES: Record<GuideSlug, Guide> = {
         title: "What you need",
         points: [
           "A server that runs Node.js 22 or later, with pnpm.",
-          "A Postgres database. Tuesday is tested on Postgres 17, and its database user may create roles.",
+          "A Postgres database: your own, or a hosted one such as Neon, which Tuesday Cloud runs on. Tuesday is tested on Postgres 17, and its database user may create roles.",
           "An SMTP account, so Tuesday can email sign-in links and invitations.",
           "Optional: a secret key in TUESDAY_SECRET_KEY, which turns on the AI features and sales email.",
         ],

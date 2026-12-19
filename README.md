@@ -100,7 +100,9 @@ There is also a REST API and the `tuesday` CLI, with personal tokens.
 
 ## Install
 
-You need Node.js 22 or later, pnpm 10, Postgres and an SMTP account (people sign in with a link sent by email).
+You need Node.js 22 or later, pnpm 10, Postgres and an SMTP account (people sign in with a link sent by email). For
+Postgres, run your own or use a hosted one: we recommend [Neon](https://neon.com), which Tuesday Cloud runs on. The guide
+has [the steps for Neon](docs/self-hosting.md#use-neon-for-the-database).
 
 **[docs/self-hosting.md](docs/self-hosting.md) is the full guide**, from an empty database to your first team. In short:
 
@@ -172,6 +174,8 @@ TypeScript on Node.js, in a pnpm monorepo:
 
 Every operation is one action in `packages/core`, so the app, MCP, REST, the CLI and automations all follow the same rules.
 Row-level security in Postgres keeps each team's data apart.
+
+Tuesday Cloud runs on [Vercel](https://vercel.com) and [Neon](https://neon.com) Postgres, with files in Cloudflare R2.
 
 ## Roadmap
 

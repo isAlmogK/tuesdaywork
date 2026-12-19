@@ -1830,6 +1830,9 @@ replies, the Replies tab) and B (labels, rules, the summary).
 - Neon (Postgres): the app uses the pooled `DATABASE_URL` with `max: 5` connections per instance, and on Vercel
   `attachDatabasePool` releases idle connections when the function is suspended (`createDb(url, { max, onPool })`).
   Migrations prefer `DATABASE_URL_UNPOOLED` (a direct connection) and fall back to `DATABASE_URL`.
+  The database is installed through the Vercel Marketplace, so its plan changes in Vercel (Storage → the database →
+  Settings → Change Configuration), not on neon.com. It needs a paid plan: the every-minute cron keeps the compute
+  awake all month (about 180 CU-hours at 0.25 CU), and Neon's Free plan stops a project after 100.
 - Files: Cloudflare R2 through `STORAGE_DRIVER=s3` (see Docs, files and import). Browsers talk to R2 directly, so each
   bucket needs a CORS rule for the app's origin (PUT, GET, header `content-type`) and a lifecycle rule that deletes the
   `incoming/` prefix after one day.
