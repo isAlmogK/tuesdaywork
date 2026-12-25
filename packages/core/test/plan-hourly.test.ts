@@ -139,6 +139,17 @@ test("plans off: no notices and no deletion, but old files are still purged", as
   expect(purgeFiles).toHaveBeenCalledTimes(2);
 });
 
+test("unfinished uploads are swept when the storage can, and a failed sweep doesn't fail the run", async () => {
+  const sweepIncoming = vi.fn(async () => { throw new Error("blob is down"); });
+  const storage = Object.assign(Object.create(testStorage) as typeof testStorage, { sweepIncoming });
+  const result = await runHourly({ db, storage, plans: "off" }, { now: AFTER, deadlineMs: 60_000, teams: [] });
+  expect(sweepIncoming).toHaveBeenCalledWith(86_400_000, AFTER.getTime());
+  expect(result).toEqual({ notices: 0, deleted: 0, purged: 3 });
+  const none = vi.fn(async () => undefined);
+  await runHourly({ db, storage: Object.assign(Object.create(testStorage) as typeof testStorage, { sweepIncoming: none }), plans: "off" }, { now: AFTER, deadlineMs: 0, teams: [] });
+  expect(none).not.toHaveBeenCalled();
+});
+
 test("a failed deletion leaves the team locked for the next run, and the others still go", async () => {
   const broken = await lockedTeam();
   // An uploaded import has stored bytes: with no storage set up, the team can't be deleted yet.

@@ -1,6 +1,7 @@
 "use client";
 
 import type { TeamRef } from "@tuesday/core/my-work-merge";
+import { CheckIcon } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type Dispatch, type KeyboardEvent, type SetStateAction } from "react";
 import { toast } from "sonner";
 import { initials } from "@/columns/people/value";
@@ -37,10 +38,10 @@ const SHORTCUTS: Shortcut[] = [
   { keys: ["e"], label: "Mark done" },
 ];
 
-/** view is All when the address carries a time range (a replies summary's link), Needs you otherwise. `locked`: teams
+/** view is a summary when the address carries a period (a replies summary's link), Needs you otherwise. `locked`: teams
  *  whose plan has ended (Tuesday Cloud), left out with one quiet line. */
 export interface RepliesInitial { parts: RepliesPart[]; failed: TeamRef[]; locked?: TeamRef[]; filters: RepliesFilters; view: RepliesViewKind }
-/** A board's replies in a time range under All, asked for from outside the tab (the Notifications list's replies summary). */
+/** A summary's board and period, asked for from outside the tab (the Notifications list's replies summary). */
 export interface RepliesRange { boardId: string; from: string; to: string; key: number }
 
 /** The row's time, with the full date for screen readers and on hover. `now` is null until mount, as in the Notifications list. */
@@ -52,7 +53,8 @@ function Time({ iso, now }: { iso: string; now: number | null }) {
 
 /**
  * The Inbox's Replies tab: every email conversation of the teams' mailboxes, newest first. Needs you is what's waiting on
- * someone; All is everything. A row with an item opens the item on its emails; one without opens the reply panel. Like
+ * someone; All is everything. A replies summary opens its own view: what it counted, done or not, under one header line
+ * with Close summary in place of the views and the filters. A row with an item opens the item on its emails; one without opens the reply panel. Like
  * the Notifications list it spans teams, and each row's actions go to its own team. Inactive, it keeps its state and
  * draws nothing.
  */
@@ -60,7 +62,7 @@ export function RepliesView({ initial, teams, mailboxes, userId, activeTeamId, m
   initial: RepliesInitial; teams: TeamRef[]; mailboxes: MailboxOption[]; userId: string; activeTeamId: string;
   membersByTeam: Record<string, Member[]>; teamFilter: string; onTeamFilter(value: string): void;
   setCounts: Dispatch<SetStateAction<Record<string, number>>>; active: boolean;
-  /** When it changes, the list shows All for that board and time range. */
+  /** When it changes, the list shows that summary. */
   range?: RepliesRange | null;
 }) {
   const [view, setView] = useState<RepliesViewKind>(initial.view);
@@ -79,7 +81,9 @@ export function RepliesView({ initial, teams, mailboxes, userId, activeTeamId, m
   useEffect(() => setNow(Date.now()), [parts]);
 
   const many = teams.length > 1;
-  const inFilter = (teamId: string) => teamFilter === ALL_TEAMS || teamFilter === teamId;
+  const summary = view === "summary";
+  // A summary is one board's: the team filter doesn't hide it.
+  const inFilter = (teamId: string) => summary || teamFilter === ALL_TEAMS || teamFilter === teamId;
   const shownMailboxes = mailboxes.filter((m) => inFilter(m.teamId));
   const allBoards = boardOptions(mailboxes);
   const chosenMailbox = mailboxes.find((m) => m.id === filters.mailboxId) ?? null;
@@ -133,14 +137,19 @@ export function RepliesView({ initial, teams, mailboxes, userId, activeTeamId, m
     void load(v, f);
   }
 
-  // A replies summary opened from the Notifications list: every reply on its board in its time range.
+  // A replies summary opened from the Notifications list: what it counted on its board in its period.
   const shownRange = useRef<number | null>(null);
   useEffect(() => {
     if (!range || shownRange.current === range.key) return;
     shownRange.current = range.key;
-    changeFilters({ mailboxId: null, boardId: range.boardId, from: range.from, to: range.to }, "all");
+    changeFilters({ mailboxId: null, boardId: range.boardId, from: range.from, to: range.to }, "summary");
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only when a new range is asked for
   }, [range]);
+  /** Back to Needs you, with the summary's board and period gone from the list and the address. The button goes with the header, so focus moves to the list. */
+  function closeSummary() {
+    changeFilters({ mailboxId: null, boardId: null, from: null, to: null }, "needs_you");
+    window.setTimeout(() => listRef.current?.focus({ preventScroll: true }), 0);
+  }
   function changeMailbox(value: string) {
     const box = mailboxes.find((m) => m.id === value) ?? null;
     const keepBoard = !box || box.boards.some((b) => b.id === filters.boardId);
@@ -227,8 +236,18 @@ export function RepliesView({ initial, teams, mailboxes, userId, activeTeamId, m
   const empty = emptyReplies(view);
   const today = now === null ? null : localDay(now);
   const rangeText = dateRangeLabel(filters.from, filters.to, (iso) => full.format(new Date(iso)));
+  const summaryBoard = summary ? allBoards.find((b) => b.id === filters.boardId)?.name : undefined;
   return (
     <>
+      {summary ? (
+        // A summary's one header line, in place of the views and the filters.
+        <div className="mb-4 flex min-h-9 flex-wrap items-center gap-x-3 gap-y-1 border-b pb-2">
+          <h2 className="text-sm font-medium">{summaryBoard ? `Replies summary: ${summaryBoard}` : "Replies summary"}</h2>
+          {rangeText ? <span className="text-sm text-muted-foreground">{rangeText}</span> : null}
+          <Button variant="outline" size="sm" className="ml-auto pointer-coarse:h-11" onClick={closeSummary}>Close summary</Button>
+        </div>
+      ) : (
+      <>
       {/* The views on one full-width line, the filters under it. Narrow, the views scroll sideways, not the page. */}
       <div className="mb-3 flex items-end">
         <Tabs value={view} onValueChange={(v) => changeView(v as RepliesViewKind)} className="min-w-0 flex-1 overflow-x-auto [scrollbar-width:none]">
@@ -265,6 +284,8 @@ export function RepliesView({ initial, teams, mailboxes, userId, activeTeamId, m
           <Button variant="link" className="h-auto p-0" onClick={() => changeFilters({ ...filters, from: null, to: null })}>Clear dates</Button>
         </p>
       ) : null}
+      </>
+      )}
       {failed.map((t) => (
         <p key={t.id} role="alert" className="mb-2 text-sm text-destructive">
           Couldn&apos;t load {t.name}. <Button variant="link" className="h-auto p-0" onClick={() => void load()}>Retry</Button>
@@ -304,6 +325,10 @@ export function RepliesView({ initial, teams, mailboxes, userId, activeTeamId, m
                   </div>
                   {/* How the latest reply was read, then why: the two things to scan for. */}
                   <div className="flex min-w-0 items-center gap-1.5 text-sm">
+                    {/* A summary lists done conversations too: they say so. */}
+                    {summary && r.done ? (
+                      <span className="flex shrink-0 items-center gap-0.5 text-xs text-muted-foreground"><CheckIcon className="size-3.5" aria-hidden />Done<span className="sr-only">, </span></span>
+                    ) : null}
                     {read ? <><LabelChip label={read} /><span className="sr-only">, </span></> : null}
                     <span className="truncate">{r.subject || "(no subject)"}</span>
                   </div>

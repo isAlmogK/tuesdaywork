@@ -49,18 +49,31 @@ const DEFAULT_ITEM_COLUMNS = [
   { type: "date", title: "Due date" },
   { type: "priority", title: "Priority" },
 ] as const;
+/** template "goals": each item is one goal, and its Progress cell reads the number from the team's other boards. */
+const GOALS_ITEM_COLUMNS = [
+  { type: "people", title: "Owner" },
+  { type: "goal", title: "Progress" },
+  { type: "date", title: "Due date" },
+] as const;
 const DEFAULT_SUBITEM_COLUMNS = [
   { type: "people", title: "Owner" },
   { type: "status", title: "Status" },
   { type: "date", title: "Due date" },
 ] as const;
+/** A Goals board's subitems are its goals' targets: each Progress cell is measured on its own (goals.progress). */
+const GOALS_SUBITEM_COLUMNS = [
+  { type: "people", title: "Owner" },
+  { type: "status", title: "Status" },
+  { type: "goal", title: "Progress" },
+  { type: "date", title: "Due date" },
+] as const;
 
 export const boardsCreate = defineAction({
   name: "boards.create",
-  description: "Create a board in a workspace, at the top or inside folderId (a folder in that workspace), after what is already there. New boards get a 'Tasks' group and Owner, Status, Due date and Priority columns. icon and color are optional (layout-grid, blue).",
+  description: "Create a board in a workspace, at the top or inside folderId (a folder in that workspace), after what is already there. New boards get a 'Tasks' group and Owner, Status, Due date and Priority columns. icon and color are optional (layout-grid, blue). template \"goals\" makes a Goals board instead, opening on the Goals view: a 'Goals' group, Owner, Progress (a goal column, see columns.create) and Due date columns, and subitem columns Owner, Status, Progress (each subitem is a target of its goal) and Due date; read the goals with goals.progress.",
   input: z.object({
     workspaceId: Id, name: z.string().min(1).max(100), description: z.string().max(1000).optional(), icon: IconInput.optional(), color: ColorInput.optional(),
-    folderId: Id.optional(),
+    folderId: Id.optional(), template: z.enum(["goals"]).optional(),
   }),
   output: BoardDetailSchema,
   kind: "write",
@@ -71,13 +84,14 @@ export const boardsCreate = defineAction({
     const folderId = input.folderId ? (await boardFolder(ctx, ws.id, input.folderId)).id : null;
     const [board] = await ctx.tx.insert(boards).values({
       accountId: ctx.accountId, workspaceId: ws.id, name: input.name, description: input.description ?? "",
-      icon: input.icon ?? BOARD_APPEARANCE.icon, color: input.color ?? BOARD_APPEARANCE.color,
-      folderId, position: await nextPosition(ctx, ws.id, folderId),
+      icon: input.icon ?? (input.template === "goals" ? "target" : BOARD_APPEARANCE.icon), color: input.color ?? BOARD_APPEARANCE.color,
+      folderId, position: await nextPosition(ctx, ws.id, folderId), views: input.template === "goals" ? ["goals"] : [],
     }).returning();
-    await ctx.tx.insert(groups).values({ accountId: ctx.accountId, boardId: board!.id, name: "Tasks", color: "blue", position: 1 });
+    const goals = input.template === "goals";
+    await ctx.tx.insert(groups).values({ accountId: ctx.accountId, boardId: board!.id, name: goals ? "Goals" : "Tasks", color: "blue", position: 1 });
     const colRows = [
-      ...DEFAULT_ITEM_COLUMNS.map((c, i) => ({ ...c, scope: "item" as const, position: i + 1 })),
-      ...DEFAULT_SUBITEM_COLUMNS.map((c, i) => ({ ...c, scope: "subitem" as const, position: i + 1 })),
+      ...(goals ? GOALS_ITEM_COLUMNS : DEFAULT_ITEM_COLUMNS).map((c, i) => ({ ...c, scope: "item" as const, position: i + 1 })),
+      ...(goals ? GOALS_SUBITEM_COLUMNS : DEFAULT_SUBITEM_COLUMNS).map((c, i) => ({ ...c, scope: "subitem" as const, position: i + 1 })),
     ].map((c) => ({ accountId: ctx.accountId, boardId: board!.id, scope: c.scope, type: c.type, title: c.title, position: c.position, settings: parseSettings(c.type, undefined) }));
     await ctx.tx.insert(columns).values(colRows);
     await ctx.log({ action: "boards.create", targetType: "board", targetId: board!.id, after: { name: board!.name } });
@@ -117,7 +131,7 @@ export const boardsGet = defineAction({
 
 export const boardsUpdate = defineAction({
   name: "boards.update",
-  description: "Rename a board, change its description, set its icon (a Lucide icon name from the curated list) and color, or move it: folderId is a folder in the board's workspace, or null for the top (it goes last there unless position is given). position orders it among the folders and boards in its parent. views is the full list of added views (calendar, timeline) beyond Table and Kanban: to add or remove one, send the list with or without it. Removing a view only hides its tab; items and their dates stay.",
+  description: "Rename a board, change its description, set its icon (a Lucide icon name from the curated list) and color, or move it: folderId is a folder in the board's workspace, or null for the top (it goes last there unless position is given). position orders it among the folders and boards in its parent. views is the full list of added views (goals, calendar, timeline) beyond Table and Kanban: to add or remove one, send the list with or without it. Removing a view only hides its tab; items and their dates stay.",
   input: z.object({
     boardId: Id, name: z.string().min(1).max(100).optional(), description: z.string().max(1000).optional(),
     icon: IconInput.optional(), color: ColorInput.optional(),

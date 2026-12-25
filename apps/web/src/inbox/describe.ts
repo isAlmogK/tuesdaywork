@@ -30,7 +30,7 @@ export function entryTitle(e: { kind: string; actorName: string | null; itemName
   return e.itemName ? `${what} on ${e.itemName}` : what;
 }
 
-/** The Replies tab for a summary's board and time range, under All: /inbox?tab=replies&board=…&from=…&to=…. */
+/** The Replies tab's summary view for a summary's board and period: /inbox?tab=replies&board=…&from=…&to=…. */
 export function repliesHref(meta: SummaryMeta): string {
   const q = new URLSearchParams({ tab: "replies", board: meta.boardId, from: meta.from, to: meta.to });
   return `/inbox?${q.toString()}`;

@@ -1,20 +1,20 @@
 import { isMonth } from "./calendar/month";
 import { isZoom, type Zoom } from "./timeline/axis";
 
-// The open view, item and form live in the URL: ?view=kanban&item=<itemId>, ?view=form&form=<formId>, ?view=calendar
-// and ?view=timeline (shown only once the board has added that view; see shownView). Search, filters, sorting,
-// grouping and hidden columns are the board view, encoded by view/codec.ts.
-/** The board's views, in tab order. The table is the default and has no ?view= value. */
-export const BOARD_VIEWS = ["table", "kanban", "calendar", "timeline", "form"] as const;
+// The open view, item and form live in the URL: ?view=kanban&item=<itemId>, ?view=form&form=<formId>, ?view=goals,
+// ?view=calendar and ?view=timeline (shown only once the board has added that view; see shownView). Search, filters,
+// sorting, grouping and hidden columns are the board view, encoded by view/codec.ts.
+/** The board's views, in tab order. The board's default view (defaultView) has no ?view= value. */
+export const BOARD_VIEWS = ["goals", "table", "kanban", "calendar", "timeline", "form"] as const;
 export type BoardViewKind = (typeof BOARD_VIEWS)[number];
 
 /** The views a board adds from Add view and keeps in `board.views` (core's BOARD_ADDED_VIEWS), in tab order. */
-export const ADDED_VIEWS = ["calendar", "timeline"] as const satisfies readonly BoardViewKind[];
+export const ADDED_VIEWS = ["goals", "calendar", "timeline"] as const satisfies readonly BoardViewKind[];
 export type AddedView = (typeof ADDED_VIEWS)[number];
 /** The Timeline view is built: its tab, Add view item and URL show (false hid them while it was being built). */
 export const TIMELINE_READY = true;
-/** What Add view can offer: the added views, then Form (which shows once the board has a form). */
-export type AddableView = AddedView | "form";
+/** What Add view can offer: the added views but Goals, then Form (which shows once the board has a form). */
+export type AddableView = Exclude<AddedView, "goals"> | "form";
 
 const isAddedView = (view: BoardViewKind): view is AddedView => (ADDED_VIEWS as readonly string[]).includes(view);
 const isBuilt = (view: AddedView) => view !== "timeline" || TIMELINE_READY;
@@ -24,15 +24,38 @@ export function hasAddedView(boardViews: readonly string[], view: AddedView): bo
   return isBuilt(view) && boardViews.includes(view);
 }
 
-/** The view to show for the URL's view: an added view the board doesn't have falls back to the table. */
-export function shownView(view: BoardViewKind, boardViews: readonly string[]): BoardViewKind {
-  return isAddedView(view) && !hasAddedView(boardViews, view) ? "table" : view;
+/**
+ * A goals board: a board with the Goals view. Its items are goals and show only as goal cards, so it has no Table or
+ * Kanban tab (the first version showed goals as a table; the owner had that removed).
+ */
+export function isGoalsBoard(boardViews: readonly string[]): boolean {
+  return hasAddedView(boardViews, "goals");
 }
 
-/** Add view's items, in tab order: the built views the board hasn't added, then Form when it has no form. */
+/** The view a board opens on when the URL names none: Goals on a goals board, else the table. */
+export function defaultView(boardViews: readonly string[]): BoardViewKind {
+  return isGoalsBoard(boardViews) ? "goals" : "table";
+}
+
+/**
+ * The view to show for the URL's view: no view (or an unknown one) is the board's default, and so is an added view
+ * the board doesn't have, and the table or Kanban of a goals board (an old link).
+ */
+export function shownView(view: BoardViewKind | null, boardViews: readonly string[]): BoardViewKind {
+  if (view === null || (isAddedView(view) && !hasAddedView(boardViews, view))) return defaultView(boardViews);
+  if ((view === "table" || view === "kanban") && isGoalsBoard(boardViews)) return "goals";
+  return view;
+}
+
+/**
+ * Add view's items, in tab order: the built views the board hasn't added, then Form when it has no form. Goals is never
+ * offered: it would turn the board into a goals board, which has no table. A goals board comes from "New goals", and
+ * has no Add view: its goals show as cards, not on a calendar or through a form.
+ */
 export function viewsToAdd(boardViews: readonly string[], hasForms: boolean): AddableView[] {
-  const views: AddableView[] = ADDED_VIEWS.filter((v) => isBuilt(v) && !boardViews.includes(v));
-  return hasForms ? views : [...views, "form"];
+  if (isGoalsBoard(boardViews)) return [];
+  const added = ADDED_VIEWS.filter((v): v is Exclude<AddedView, "goals"> => v !== "goals" && isBuilt(v) && !boardViews.includes(v));
+  return hasForms ? added : [...added, "form"];
 }
 
 /** The board's views with one added or removed, deduped and in tab order (what boards.update stores). */
@@ -45,21 +68,22 @@ export function withoutAddedView(boardViews: readonly string[], view: AddedView)
 /** The item panel tab a link opens on: ?item=<id>&tab=emails opens the Emails tab (an Inbox entry about an email). No value: Updates. */
 export type ItemTab = "emails";
 /** `thread` is the email conversation a reply in the Inbox opens there: ?item=<id>&tab=emails&thread=<threadKey>. */
-export interface BoardUrlState { view: BoardViewKind; item: string | null; form: string | null; tab: ItemTab | null; thread: string | null }
+/** `view` is null when the URL names no (known) view: the board's default then shows (shownView). */
+export interface BoardUrlState { view: BoardViewKind | null; item: string | null; form: string | null; tab: ItemTab | null; thread: string | null }
 
 const isBoardView = (value: string | null): value is BoardViewKind => (BOARD_VIEWS as readonly (string | null)[]).includes(value);
 
 export function readBoardUrl(params: Pick<URLSearchParams, "get">): BoardUrlState {
   const view = params.get("view");
   return {
-    view: isBoardView(view) ? view : "table", item: params.get("item"), form: params.get("form"),
+    view: isBoardView(view) ? view : null, item: params.get("item"), form: params.get("form"),
     tab: params.get("tab") === "emails" ? "emails" : null, thread: params.get("thread"),
   };
 }
 
-/** The ?view= value that opens a view: null (no parameter) for the table. */
-export function viewParam(view: BoardViewKind): string | null {
-  return view === "table" ? null : view;
+/** The ?view= value that opens a view on this board: null (no parameter) for its default view (defaultView). */
+export function viewParam(view: BoardViewKind, boardViews: readonly string[]): string | null {
+  return view === defaultView(boardViews) ? null : view;
 }
 
 /**

@@ -7,7 +7,9 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import type { Column } from "@/lib/types";
 import { useBoardApi } from "../../board-context";
+import { computedSummaryKind } from "../summary";
 import { SettingsSection } from "./fields";
+import { GroupSummaryField } from "./group-summary-field";
 import { NumberFormatFields } from "./number-format-fields";
 
 export function FormulaSettings({ column, onChange }: { column: Column; onChange(settings: Record<string, unknown>): void }) {
@@ -50,6 +52,7 @@ export function FormulaSettings({ column, onChange }: { column: Column; onChange
         </div>
       </SettingsSection>
       <NumberFormatFields column={column} onChange={onChange} />
+      <GroupSummaryField value={computedSummaryKind(column)} onChange={(summary) => onChange({ ...column.settings, summary })} />
     </>
   );
 }

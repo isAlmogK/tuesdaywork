@@ -1,11 +1,11 @@
 "use client";
 
-import { AlarmClockIcon, CheckIcon, CircleCheckIcon, CircleIcon, ExternalLinkIcon, ListPlusIcon } from "lucide-react";
+import { AlarmClockIcon, CheckIcon, CircleCheckIcon, CircleIcon, ExternalLinkIcon, FlagIcon, ListPlusIcon } from "lucide-react";
 import Link from "next/link";
 import type { MouseEvent } from "react";
 import { toast } from "sonner";
 import { openItem } from "@/board/url-actions";
-import { solidColor } from "@/columns/shared/label-colors";
+import { accentColor, solidColor } from "@/columns/shared/label-colors";
 import type { CellContext } from "@/columns/types";
 import { TeamTag } from "@/components/team-tag";
 import { Button } from "@/components/ui/button";
@@ -15,6 +15,7 @@ import type { Column } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { missingColumnText } from "./missing-column";
 import { MyWorkCell } from "./my-work-cell";
+import { priorityFlag } from "./priority-flag";
 import { SnoozeMenu } from "./snooze-menu";
 import type { MyWorkItem } from "./types";
 import type { MyWorkApi } from "./use-my-work";
@@ -31,8 +32,8 @@ export async function openAsTeam(e: MouseEvent, team: { teamId: string; teamName
 
 /**
  * The columns of a row and of its section's titles: done, item, board, status, date, priority, actions. Wide (the
- * @container is the My Work page) they line up as a table. Narrow, a row is two lines: the name, then the board and
- * the status, date and priority as chips, with done on the left and the actions on the right.
+ * @container is the My Work page) they line up as a table. Narrow, a row is one line, like the board's list on a phone:
+ * done, the name, a flag for a high priority, the date and the status. The rest is in the item panel, a tap away.
  */
 /** The Board column widens (--my-work-board, set by the view) when it also shows team tags. */
 export const MY_WORK_COLUMNS = "grid grid-cols-[2.5rem_minmax(0,1fr)_auto] pl-1 @4xl:grid-cols-[2.5rem_minmax(0,1fr)_var(--my-work-board,10rem)_9rem_8rem_9rem_6rem]";
@@ -43,6 +44,7 @@ export const MY_WORK_COLUMNS_NO_BOARD = "grid grid-cols-[2.5rem_minmax(0,1fr)_au
 // Shown on hover, on the active row, while anything in the row has focus, and always on touch screens.
 // The three slots, in order, as their tooltips name them.
 const KINDS = ["Status", "Date", "Priority"] as const;
+const SLOTS = ["status", "date", "priority"] as const;
 const REVEAL = "opacity-0 group-hover:opacity-100 group-data-[active]:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100";
 // The row's buttons are 44px on a touch screen (DESIGN.md: touch); the wide row grows to fit them.
 const TOUCH = "pointer-coarse:size-11";
@@ -67,6 +69,8 @@ export function MyWorkRow({ item, columns, ctx, api, active, activeTeamId, teamN
   const tag = teamName && item.teamId !== activeTeamId ? teamName : undefined;
   // Marked done: the check draws in, the status cell sweeps to Done, then the row fades and leaves (use-my-work).
   const leaving = api.leaving.has(item.id);
+  const priority = slots[2];
+  const flag = priorityFlag(priority, priority && item.values[priority.id]);
   return (
     <div
       role="listitem"
@@ -75,7 +79,7 @@ export function MyWorkRow({ item, columns, ctx, api, active, activeTeamId, teamN
       data-active={active || undefined}
       data-leaving={leaving || undefined}
       onClick={onActivate}
-      className={cn(showBoard ? MY_WORK_COLUMNS : MY_WORK_COLUMNS_NO_BOARD, "group gap-y-1 border-b border-grid-line py-1.5 transition-opacity duration-150 data-[leaving]:opacity-0 data-[leaving]:delay-400 @4xl:h-10 @4xl:gap-y-0 @4xl:py-0 pointer-coarse:@4xl:h-11", active ? "bg-row-selected" : "hover:bg-row-hover")}
+      className={cn(showBoard ? MY_WORK_COLUMNS : MY_WORK_COLUMNS_NO_BOARD, "group h-11 border-b border-grid-line transition-opacity duration-150 data-[leaving]:opacity-0 data-[leaving]:delay-400 @4xl:h-10 pointer-coarse:@4xl:h-11", active ? "bg-row-selected" : "hover:bg-row-hover")}
     >
       <div className="flex items-center justify-center">
         <Tooltip>
@@ -95,16 +99,22 @@ export function MyWorkRow({ item, columns, ctx, api, active, activeTeamId, teamN
         </Tooltip>
       </div>
       <div className="flex min-w-0 items-center gap-1.5 pr-2">
-        <button type="button" onClick={() => openItem(item.id)} className="block min-w-0 truncate text-left text-sm hover:underline">{item.name}</button>
+        <button type="button" onClick={() => openItem(item.id)}
+          className="block h-full min-w-0 flex-1 truncate rounded-sm text-left text-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring @4xl:h-auto @4xl:flex-initial">{item.name}</button>
         {!showBoard && item.parentName ? <span className="min-w-0 shrink-[4] truncate text-xs text-muted-foreground">{item.parentName}</span> : null}
         {!showBoard && tag ? <TeamTag name={tag} shrink /> : null}
-        {item.snoozedUntil ? <span className="inline-flex shrink-0 items-center gap-1 text-xs text-muted-foreground"><AlarmClockIcon className="size-3" /> snoozed</span> : null}
+        {item.snoozedUntil ? <span className="inline-flex shrink-0 items-center gap-1 text-xs text-muted-foreground"><AlarmClockIcon className="size-3" /> <span className="@max-4xl:sr-only">snoozed</span></span> : null}
       </div>
-      {/* Narrow: the second line. Wide: display contents, so the board and the three cells are table columns. */}
-      <div className="col-start-2 row-start-2 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 pr-2 @4xl:contents">
+      {/* Narrow: the end of the line. Wide: display contents, so the board and the three cells are table columns. */}
+      <div className="flex min-w-0 items-center gap-2 pr-3 @4xl:contents">
+        {flag ? (
+          <span role="img" aria-label={`${priority!.title}: ${flag.name}`} title={flag.name} className="shrink-0 @4xl:hidden" style={{ color: accentColor(flag.color) }}>
+            <FlagIcon aria-hidden className="size-3.5 fill-current" />
+          </span>
+        ) : null}
         {/* The team tag sits with the board, so it never takes room from the item's name. */}
         {showBoard ? (
-          <div className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground @4xl:border-l @4xl:border-grid-line @4xl:px-cell @4xl:text-sm">
+          <div className="hidden max-w-48 min-w-0 items-center gap-1.5 text-xs text-muted-foreground @xl:flex @4xl:max-w-none @4xl:border-l @4xl:border-grid-line @4xl:px-cell @4xl:text-sm">
             {onMoveBoard && !item.parentId ? (
               <Tooltip>
                 <TooltipTrigger asChild>
@@ -121,7 +131,7 @@ export function MyWorkRow({ item, columns, ctx, api, active, activeTeamId, teamN
           </div>
         ) : null}
         {slots.map((c, i) => c
-          ? <MyWorkCell key={c.id} item={item} column={c} ctx={ctx} onCommit={(v) => void api.updateValue(item.id, c.id, v)} />
+          ? <MyWorkCell key={c.id} slot={SLOTS[i]!} item={item} column={c} ctx={ctx} onCommit={(v) => void api.updateValue(item.id, c.id, v)} />
           : (
             // The board (or its subitems) has no such column: a dash, so the slot doesn't read as an empty value.
             <Tooltip key={`missing-${i}`}>
@@ -132,7 +142,8 @@ export function MyWorkRow({ item, columns, ctx, api, active, activeTeamId, teamN
             </Tooltip>
           ))}
       </div>
-      <div className="col-start-3 row-start-1 flex items-center justify-end gap-0.5 pr-1 @4xl:col-auto @4xl:row-auto @4xl:border-l @4xl:border-grid-line"
+      {/* Narrow, these are in the item panel; the snooze menu still opens here from the keyboard. */}
+      <div className={cn("items-center justify-end gap-0.5 pr-1 @4xl:flex @4xl:border-l @4xl:border-grid-line", snoozeOpen ? "col-start-3 row-start-1 flex @4xl:col-auto @4xl:row-auto" : "hidden")}
         onClick={(e) => e.stopPropagation()}>
         {onAddSubitem && !item.parentId ? (
           <Tooltip>

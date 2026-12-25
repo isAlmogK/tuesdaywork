@@ -20,8 +20,9 @@ export const workspaces = pgTable("workspaces", {
   position: doublePrecision("position").notNull(),
 }, (t) => [index("workspaces_account_idx").on(t.accountId)]);
 
-/** The views a board can add beyond Table and Kanban (which every board has), in tab order. */
-export const BOARD_ADDED_VIEWS = ["calendar", "timeline"] as const;
+/** The views a board can add beyond Table and Kanban (which every board has), in tab order: Goals (each goal's
+ *  progress, for a board with a Goal column) comes first, then Calendar and Timeline. */
+export const BOARD_ADDED_VIEWS = ["goals", "calendar", "timeline"] as const;
 export type BoardAddedView = (typeof BOARD_ADDED_VIEWS)[number];
 
 export const boards = pgTable("boards", {

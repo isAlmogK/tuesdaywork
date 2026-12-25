@@ -1,5 +1,6 @@
 import type { ComponentType } from "react";
-import type { Column, DocSummary, FileInfo, Item, Member } from "@/lib/types";
+import type { Failure } from "@/lib/result";
+import type { Column, DocSummary, FileInfo, GoalProgress, Item, Member } from "@/lib/types";
 import type { SortKey } from "./shared/compare";
 
 /** What cells and editors may read or change beyond their own value. */
@@ -25,6 +26,13 @@ export interface CellContext {
   rememberDoc(doc: DocSummary): void;
   /** docs.create in the board's workspace, titled after the item; null (after a toast) when refused. */
   createDoc(item: Item): Promise<DocSummary | null>;
+  /** Progress of this board's Goal cells (goals.progress), keyed by goalKey(itemId, columnId). Empty off a board. */
+  goals: Map<string, GoalProgress>;
+  /**
+   * Saves one cell through the board's item update path (shown at once, ⌘Z undoes it) and hands back the refusal
+   * instead of toasting it, for editors that show errors under their fields (Goal). null when saved.
+   */
+  saveValue(item: Item, columnId: string, next: unknown): Promise<Failure | null>;
   /** The colour of the item's group (a label colour name); "gray" when unknown. Board views only. */
   groupColor?(item: Item): string;
 }

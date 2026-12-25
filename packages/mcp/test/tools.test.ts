@@ -61,6 +61,7 @@ test("every tool works end to end", async () => {
   await call("workspaces_get", { workspaceId: ws.id });
   await call("workspaces_overview", { workspaceId: ws.id });
   await call("boards_get", { boardId: board.id });
+  expect((await call("boards_export", { boardId: board.id })).fileName).toMatch(/\.csv$/);
   await call("boards_update", { boardId: board.id, description: "Q4 launch" });
   const later = await call("groups_create", { boardId: board.id, name: "Later" });
   await call("groups_update", { groupId: later.id, name: "Backlog" });
@@ -68,6 +69,12 @@ test("every tool works end to end", async () => {
   await call("columns_update", { columnId: notes.id, title: "Details" });
   const urgency = await call("columns_create", { boardId: board.id, type: "status", title: "Urgency" });
   await call("columns_convertToPriority", { columnId: urgency.id });
+  const goalsBoard = await call("boards_create", { workspaceId: ws.id, name: "Goals", template: "goals" });
+  const goalCol = goalsBoard.columns.find((c: { type: string; scope: string }) => c.type === "goal" && c.scope === "item");
+  const goal = await call("items_create", { boardId: goalsBoard.id, name: "Ship it", values: { [goalCol.id]: { measure: { kind: "board_done", boardId: board.id } } } });
+  expect((await call("goals_progress", { boardId: goalsBoard.id })).goals).toMatchObject([{ itemId: goal.id, kind: "board_done" }]);
+  expect((await call("goals_forBoard", { boardId: board.id })).goals).toMatchObject([{ itemId: goal.id, boardId: goalsBoard.id }]);
+  expect(await call("goals_preview", { value: { measure: { kind: "board_done", boardId: board.id } } })).toMatchObject({ problem: null, source: { boardId: board.id } });
   const item = await call("items_create", { boardId: board.id, name: "Write spec" });
   await call("items_get", { itemId: item.id });
   await call("items_list", { boardId: board.id });

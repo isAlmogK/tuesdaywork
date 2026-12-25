@@ -8,10 +8,11 @@ import { isReadOnlyColumn } from "@/columns/meta";
 import { isItemDone } from "@/columns/shared/done";
 import { nextGroupColor } from "@/columns/shared/labels";
 import type { AppearancePatch } from "@/components/appearance/use-appearance";
+import { goalKey } from "@/columns/goal/value";
 import type { CellContext } from "@/columns/types";
 import { uploadFile } from "@/files/upload";
-import type { Result } from "@/lib/result";
-import type { BoardDetail, Column, Comment, DocSummary, FileInfo, Item, Member } from "@/lib/types";
+import type { Failure, Result } from "@/lib/result";
+import type { BoardDetail, BoardGoal, Column, Comment, DocSummary, FileInfo, GoalProgress, Item, Member } from "@/lib/types";
 import { undoLatest, undoToast } from "@/lib/undo";
 import { undoStack } from "@/lib/undo-stack";
 import { useUiCall } from "@/lib/call-context";
@@ -22,7 +23,13 @@ import { reorderPosition, type DropAnchor, type Reorder } from "./table/reorder"
 import { changesOrder } from "./table/row-drag";
 import { itemsLabel } from "./table/selection";
 
-export interface BoardData { board: BoardDetail; items: Item[]; members: Member[]; me: string; files: FileInfo[]; docs: DocSummary[] }
+export interface BoardData {
+  board: BoardDetail; items: Item[]; members: Member[]; me: string; files: FileInfo[]; docs: DocSummary[];
+  /** goals.progress, loaded with the board page when it has a Goal column. Missing (the item sheet): fetched here. */
+  goals?: GoalProgress[];
+  /** goals.forBoard, loaded with the board page: the goals on other boards that count this one. */
+  countedBy?: BoardGoal[];
+}
 
 export interface BoardApi {
   board: BoardDetail;
@@ -64,7 +71,8 @@ export interface BoardApi {
   /** Posts an update and adds 1 to the item's comment count at once; resolves to the comment, or null when refused (toasted). */
   postComment(input: ActionInput<"comments.create">): Promise<Comment | null>;
   updateColumn(columnId: string, patch: { title?: string; settings?: Record<string, unknown> }): Promise<boolean>;
-  createColumn(input: { scope: "item" | "subitem"; type: ColumnType; title: string }): Promise<void>;
+  /** Adds a column at the end of its scope; resolves to it, or null when refused (toasted). */
+  createColumn(input: { scope: "item" | "subitem"; type: ColumnType; title: string }): Promise<Column | null>;
   /** Shows a column that core made or renamed elsewhere (forms.addQuestion, a synced form label). */
   adoptColumn(column: Column): void;
   deleteColumn(columnId: string): Promise<boolean>;
@@ -84,6 +92,8 @@ export interface BoardApi {
   setBoardViews(views: BoardDetail["views"]): Promise<boolean>;
   /** Changes a column's settings on screen only (while dragging a width); updateColumn saves. */
   previewColumnSettings(columnId: string, settings: Record<string, unknown>): void;
+  /** The goals on other boards that count this one (goals.forBoard), for the header's chip. */
+  countedBy: BoardGoal[];
 }
 
 const byPosition = (a: { position: number }, b: { position: number }) => a.position - b.position;
@@ -105,6 +115,59 @@ export function useBoard(initial: BoardData): BoardApi {
   }, [initial.docs]);
   const boardRef = useRef(board);
   boardRef.current = board;
+
+  // Goal cells read goals.progress; it is fetched again after every saved item change while the board has a Goal column.
+  const toGoalMap = (list: GoalProgress[]) => new Map(list.map((g) => [goalKey(g.itemId, g.columnId), g]));
+  const [goals, setGoals] = useState<Map<string, GoalProgress>>(() => toGoalMap(initial.goals ?? []));
+  useEffect(() => {
+    if (initial.goals) setGoals(toGoalMap(initial.goals));
+  }, [initial.goals]);
+  // Either scope: a goal's targets (subitems) have Goal cells too.
+  const hasGoals = board.columns.some((c) => c.type === "goal");
+  const hasGoalsRef = useRef(hasGoals);
+  hasGoalsRef.current = hasGoals;
+  const goalsRun = useRef(0);
+  const refreshGoals = useCallback(() => {
+    if (!hasGoalsRef.current) return;
+    const run = ++goalsRun.current;
+    void call("goals.progress", { boardId: boardRef.current.id }).then((res) => {
+      // Only the latest answer counts; a failed refresh keeps what the cells show.
+      if (res.ok && run === goalsRun.current) setGoals(toGoalMap(res.data.goals));
+    });
+  }, [call]);
+  // The goals on other boards that count this one (the header's chip): read again a moment after a saved item change,
+  // and only while there are any.
+  const [countedBy, setCountedBy] = useState<BoardGoal[]>(initial.countedBy ?? []);
+  useEffect(() => {
+    if (initial.countedBy) setCountedBy(initial.countedBy);
+  }, [initial.countedBy]);
+  const countedRef = useRef(countedBy);
+  countedRef.current = countedBy;
+  const countedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const countedRun = useRef(0);
+  const refreshCountedBy = useCallback(() => {
+    if (countedRef.current.length === 0) return;
+    if (countedTimer.current) clearTimeout(countedTimer.current);
+    countedTimer.current = setTimeout(() => {
+      // Only the latest read lands: an older answer that arrives late is dropped.
+      const run = ++countedRun.current;
+      void call("goals.forBoard", { boardId: boardRef.current.id }).then((res) => {
+        if (res.ok && run === countedRun.current) setCountedBy(res.data.goals);
+      });
+    }, 1500);
+  }, [call]);
+  useEffect(() => () => {
+    if (countedTimer.current) clearTimeout(countedTimer.current);
+  }, []);
+  const refreshGoalsRef = useRef(() => {});
+  refreshGoalsRef.current = () => {
+    refreshGoals();
+    refreshCountedBy();
+  };
+  const loadGoals = initial.goals === undefined && hasGoals;
+  useEffect(() => {
+    if (loadGoals) refreshGoals();
+  }, [loadGoals, refreshGoals]);
 
   // router.refresh() sends new props: adopt them and keep pending edits on top.
   useEffect(() => {
@@ -135,16 +198,18 @@ export function useBoard(initial: BoardData): BoardApi {
   const subitemColumns = useMemo(() => board.columns.filter((c) => c.scope === "subitem").sort(byPosition), [board.columns]);
 
   // Item edits: show at once (pending op), then commit with the server's item or roll back with a toast.
-  const runOp = useCallback(async (op: Op, request: () => Promise<Result<Item> | Result<{ deleted: true }> | Result<{ posted: true }> | Result<{ items: Item[] }> | Result<{ deleted: number }>>) => {
+  // quiet: the caller shows the refusal itself (an editor's field errors), so no toast.
+  const runOp = useCallback(async (op: Op, request: () => Promise<Result<Item> | Result<{ deleted: true }> | Result<{ posted: true }> | Result<{ items: Item[] }> | Result<{ deleted: number }>>, quiet = false) => {
     const opId = crypto.randomUUID();
     dispatch({ type: "begin", opId, op });
     const res = await request();
     if (res.ok) {
       const data = res.data;
       dispatch({ type: "commit", opId, item: "id" in data ? data : undefined, items: "items" in data ? data.items : undefined });
+      if (op.kind !== "comment") refreshGoalsRef.current();
     } else {
       dispatch({ type: "rollback", opId });
-      toast.error(res.message);
+      if (!quiet) toast.error(res.message);
     }
     return res.ok;
   }, []);
@@ -152,7 +217,9 @@ export function useBoard(initial: BoardData): BoardApi {
   // Board structure edits (columns, groups, name) are rare: apply, and restore the snapshot on failure.
   const structural = useCallback(async <T>(change: (b: BoardDetail) => BoardDetail, request: () => Promise<Result<T>>): Promise<Result<T>> => {
     const before = boardRef.current;
-    setBoard(change(before));
+    // Applied to the latest board, not `before`: a change made a moment ago (a column just created, then the view
+    // that needs it) may not have rendered into the ref yet, and must not be written over.
+    setBoard(change);
     const res = await request();
     if (!res.ok) {
       setBoard(before);
@@ -181,6 +248,20 @@ export function useBoard(initial: BoardData): BoardApi {
     void runOp({ kind: "update", itemId, ...patch }, () => call("items.update", { itemId, ...patch })).then((ok) => {
       if (ok && label) pushUndo(itemId, "items.update", label);
     });
+  }, [runOp, call, pushUndo]);
+
+  const saveValue = useCallback(async (item: Item, columnId: string, next: unknown): Promise<Failure | null> => {
+    if (isTempId(item.id)) return { ok: false, code: "invalid", message: "Wait until the item is saved, then try again." };
+    const patch = { values: { [columnId]: next } };
+    const label = editLabel(item, patch, boardRef.current.columns.find((c) => c.id === columnId)?.title);
+    let failure: Failure | null = null;
+    const ok = await runOp({ kind: "update", itemId: item.id, ...patch }, async () => {
+      const res = await call("items.update", { itemId: item.id, ...patch });
+      if (!res.ok) failure = res;
+      return res;
+    }, true);
+    if (ok && label) pushUndo(item.id, "items.update", label);
+    return failure;
   }, [runOp, call, pushUndo]);
 
   const createItem = useCallback(async (input: { groupId: string; name: string; parentId?: string; values?: Record<string, unknown> }): Promise<string | null> => {
@@ -342,10 +423,14 @@ export function useBoard(initial: BoardData): BoardApi {
     setBoard((b) => ({ ...b, columns: b.columns.map((c) => (c.id === columnId ? { ...c, settings } : c)) }));
   }, []);
 
-  const createColumn = useCallback(async (input: { scope: "item" | "subitem"; type: ColumnType; title: string }) => {
+  const createColumn = useCallback(async (input: { scope: "item" | "subitem"; type: ColumnType; title: string }): Promise<Column | null> => {
     const res = await call("columns.create", { boardId: boardRef.current.id, ...input });
-    if (!res.ok) return void toast.error(res.message);
+    if (!res.ok) {
+      toast.error(res.message);
+      return null;
+    }
     setBoard((b) => ({ ...b, columns: [...b.columns, res.data] }));
+    return res.data;
   }, [call]);
 
   const adoptColumn = useCallback((column: Column) => {
@@ -499,12 +584,14 @@ export function useBoard(initial: BoardData): BoardApi {
     docs,
     rememberDoc,
     createDoc,
+    goals,
+    saveValue,
     groupColor: (item) => board.groups.find((g) => g.id === item.groupId)?.color ?? "gray",
-  }), [initial.members, subitemsByParent, subitemColumns, itemColumns, updateColumn, files, uploadFiles, removeFile, docs, rememberDoc, createDoc, board.groups]);
+  }), [initial.members, subitemsByParent, subitemColumns, itemColumns, updateColumn, files, uploadFiles, removeFile, docs, rememberDoc, createDoc, goals, saveValue, board.groups]);
 
   return {
     board, items, itemsById, members: initial.members, me: initial.me, itemColumns, subitemColumns, cellContext,
     pendingCount: state.pending.length, refusedCount: state.refused, updateItem, createItem, deleteItem, moveItem, bulkUpdate, bulkMove, moveItemsTo, moveToBoard, bulkDelete, duplicateItem, postComment, updateColumn, createColumn,
-    adoptColumn, deleteColumn, convertToPriority, updateGroup, createGroup, deleteGroup, moveColumn, moveGroup, renameBoard, setBoardAppearance, setBoardViews, previewColumnSettings,
+    adoptColumn, deleteColumn, convertToPriority, updateGroup, createGroup, deleteGroup, moveColumn, moveGroup, renameBoard, setBoardAppearance, setBoardViews, previewColumnSettings, countedBy,
   };
 }

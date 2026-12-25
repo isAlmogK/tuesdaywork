@@ -46,7 +46,7 @@ export function InboxTabs({ tab: initialTab, notifications, replies, mailboxes, 
     setBoardUrl({ tab: next === "replies" ? "replies" : null });
   }
 
-  // A replies summary in Notifications opens Replies under All, on its board and time range.
+  // A replies summary in Notifications opens Replies in its summary view: what it counted on its board in its period.
   const [range, setRange] = useState<RepliesRange | null>(null);
   function openReplies(meta: SummaryMeta) {
     changeTab("replies");

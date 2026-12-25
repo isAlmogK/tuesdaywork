@@ -139,9 +139,9 @@ test("usd shows cents only when there are some", () => {
   expect(usd(23.4)).toBe("$23.40");
 });
 
-test("the FAQ has eleven questions, each asked once, each with an answer", () => {
-  expect(FAQ).toHaveLength(11);
-  expect(new Set(FAQ.map((f) => f.q)).size).toBe(11);
+test("the FAQ has twelve questions, each asked once, each with an answer", () => {
+  expect(FAQ).toHaveLength(12);
+  expect(new Set(FAQ.map((f) => f.q)).size).toBe(12);
   for (const f of FAQ) expect(f.a.length).toBeGreaterThan(20);
 });
 
@@ -277,8 +277,8 @@ test("the agent inside Tuesday has its own section, Coming soon (it is on hold),
   expect(SECTIONS.agents).not.toHaveProperty("comingSoon");
 });
 
-test("What's next keeps only Export everything and free guest roles, Coming soon, and nothing else claims them", () => {
-  expect(SECTIONS.next.items.map((i) => i.title)).toEqual(["Export everything", "Free guest and viewer roles"]);
+test("What's next keeps only free guest roles, Coming soon, and nothing else claims them", () => {
+  expect(SECTIONS.next.items.map((i) => i.title)).toEqual(["Free guest and viewer roles"]);
   expect(SECTIONS.next.badge).toBe("Coming soon");
   // The agent has its own section and Calendar is built, so neither is listed under What's next.
   const all = JSON.stringify({ SECTIONS, FAQ }).toLowerCase();
@@ -288,7 +288,6 @@ test("What's next keeps only Export everything and free guest roles, Coming soon
   // The agent is on hold: it is coming soon, never "at launch".
   expect(FAQ.find((f) => f.q === "Do I need an AI key?")!.a).toMatch(/An agent inside Tuesday that uses your team's key is coming soon\.$/);
   expect(JSON.stringify({ SECTIONS: { ...SECTIONS, box: undefined }, FAQ }).toLowerCase()).not.toContain("coming at launch");
-  expect(SECTIONS.hosting.leave.toLowerCase()).not.toContain("export everything");
   expect(all).not.toContain("guests are free");
   expect(SECTIONS.pricing.fairUse.extra).toContain("Free guest and viewer roles are coming soon.");
 });
@@ -330,7 +329,7 @@ test("no copy charges per member or per seat", () => {
   expect(SECTIONS.hosting.cloud.price).toBe("From $39 a month for up to 15 members");
 });
 
-test("the column types section lists core's 24 types, in the app's order, with the app's names", () => {
+test("the column types section lists core's 25 types, in the app's order, with the app's names", () => {
   const { types, title } = SECTIONS.columns;
   expect(types.map((t) => t.type)).toEqual([...COLUMN_TYPES]);
   for (const t of types) expect(t.name, t.type).toBe(COLUMN_META[t.type].label);
@@ -345,13 +344,16 @@ test("Move from monday has three steps: export or copy, import, invite", () => {
   expect(SECTIONS.move.steps.map((s) => s.title)).toEqual(["Export or copy", "Import", "Invite the team"]);
 });
 
-test("Your data says where data lives, as the FAQ does, and doesn't promise export", () => {
+test("Your data says where data lives, as the FAQ does, and that all of it can be exported", () => {
   const data = SECTIONS.hosting.data;
   expect(data.title).toBe("Your data");
   expect(data.lines.join(" ")).toContain("Row-level security");
   expect(data.lines).toContain(FAQ.find((f) => f.q === "Where is my data?")!.a.replace(/^In Postgres\. /, ""));
   expect(data.lines.join(" ")).toContain("AGPL");
-  expect(data.lines.join(" ").toLowerCase()).not.toContain("export");
+  expect(data.lines.join(" ")).toContain("Export everything");
+  expect(SECTIONS.hosting.leave).toMatch(/^Leave any time, with everything: /);
+  const out = FAQ.find((f) => f.q === "Can I get my data out?")!.a;
+  for (const word of ["CSV", "Markdown", "PDF", "JSON", "up to 1 GB"]) expect(out).toContain(word);
 });
 
 test("the footer says who makes Tuesday, and groups its links: the page's sections, the comparisons, then the rest", () => {

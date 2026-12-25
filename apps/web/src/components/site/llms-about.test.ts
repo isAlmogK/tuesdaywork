@@ -5,7 +5,7 @@ import { llmsAbout } from "./llms-about";
 
 test("llms.txt names what's built since landing v2, and not Google Calendar", () => {
   const about = llmsAbout(true);
-  for (const s of ["24 column types", "files on items and on updates", "email", "workspace has a page", "create_automation", "in parts"]) {
+  for (const s of ["25 column types", "files on items and on updates", "email", "workspace has a page", "create_automation", "in parts"]) {
     expect(about, s).toContain(s);
   }
   expect(about).not.toMatch(/google calendar/i);

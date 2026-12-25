@@ -414,6 +414,13 @@
       "when": 1797459186640,
       "tag": "0058_rate_limit",
       "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1797780961332,
+      "tag": "0059_goals_view",
+      "breakpoints": true
     }
   ]
 }

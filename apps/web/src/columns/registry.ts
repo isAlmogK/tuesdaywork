@@ -7,6 +7,7 @@ import { dropdown } from "./dropdown";
 import { email } from "./email";
 import { files } from "./files";
 import { formula } from "./formula";
+import { goal } from "./goal";
 import { itemId } from "./item_id";
 import { lastUpdated } from "./last_updated";
 import { link } from "./link";
@@ -31,7 +32,7 @@ import type { ColumnUi } from "./types";
 export const columnUi: Record<ColumnType, ColumnUi<any>> = {
   status, priority, dropdown, tags, text, long_text: longText, link, email, phone,
   numbers, rating, progress, date, timeline, people, checkbox, item_id: itemId, files, doc, location,
-  rollup, formula, created, last_updated: lastUpdated,
+  rollup, formula, created, last_updated: lastUpdated, goal,
 };
 
 export function uiFor(type: string): ColumnUi<any> | undefined {

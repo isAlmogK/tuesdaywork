@@ -17,6 +17,8 @@ test("on a phone the board is a list, and an item opens in a full-width panel", 
   await addItem.press("Enter");
   const row = list.getByRole("button", { name: /Check the van/ });
   await expect(row).toBeVisible();
+  // One line a row: 44px, whatever the item has. Polled, because the list draws the row again when the save lands.
+  await expect.poll(async () => (await row.boundingBox())?.height).toBe(44);
   await expect(page.getByTestId("save-state")).toHaveText("Saved");
 
   // Nothing on the board page scrolls sideways.

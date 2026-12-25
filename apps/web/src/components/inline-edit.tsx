@@ -6,18 +6,20 @@ import { cn } from "@/lib/utils";
 import { resolveInlineEdit } from "./inline-edit-logic";
 
 export function InlineInput({
-  defaultValue = "", placeholder, ariaLabel, className, selectAll = false, onSubmit, onCancel,
+  defaultValue = "", placeholder, ariaLabel, className, selectAll = false, submitUnchanged = false, onSubmit, onCancel,
 }: {
   defaultValue?: string; placeholder?: string; ariaLabel?: string; className?: string; selectAll?: boolean;
+  /** A suggested name (New goals' "Goals"): Enter keeps it instead of cancelling; leaving the field still cancels. */
+  submitUnchanged?: boolean;
   onSubmit(value: string): void; onCancel(): void;
 }) {
   const [draft, setDraft] = useState(defaultValue);
   const done = useRef(false);
 
-  function finish(commit: boolean) {
+  function finish(commit: boolean, enter = false) {
     if (done.current) return;
     done.current = true;
-    const next = commit ? resolveInlineEdit(defaultValue, draft) : null;
+    const next = !commit ? null : submitUnchanged && enter ? draft.trim() || null : resolveInlineEdit(defaultValue, draft);
     if (next) onSubmit(next);
     else onCancel();
   }
@@ -36,7 +38,7 @@ export function InlineInput({
         if (e.key === "Enter") {
           e.preventDefault();
           e.stopPropagation();
-          finish(true);
+          finish(true, true);
         } else if (e.key === "Escape") {
           e.preventDefault();
           e.stopPropagation();

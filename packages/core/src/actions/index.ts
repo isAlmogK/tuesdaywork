@@ -16,6 +16,8 @@ import { workspacesGet } from "./workspace-contents.ts";
 import { workspacesOverview } from "./workspace-overview.ts";
 import { formsAddQuestion, formsCreate, formsDelete, formsGet, formsList, formsPublish, formsRegenerateToken, formsUpdate } from "./forms.ts";
 import { foldersCreate, foldersDelete, foldersList, foldersUpdate } from "./folders.ts";
+import { boardsExport, exportManifest, exportRecords } from "./export.ts";
+import { goalsForBoard, goalsPreview, goalsProgress } from "./goals.ts";
 import { groupsCreate, groupsDelete, groupsUpdate } from "./groups.ts";
 import { importRun, importStart, importStatus, importStep, importUpload } from "./import.ts";
 import { inboxClear, inboxCount, inboxList, inboxMarkRead, inboxSnooze } from "./inbox.ts";
@@ -41,9 +43,13 @@ import { workspacesCreate, workspacesDelete, workspacesList, workspacesUpdate } 
 
 const all = [
   workspacesCreate, workspacesList, workspacesUpdate, workspacesDelete, workspacesGet, workspacesOverview,
-  boardsCreate, boardsList, boardsGet, boardsUpdate, boardsDelete,
+  boardsCreate, boardsList, boardsGet, boardsUpdate, boardsDelete, boardsExport,
+  exportManifest, exportRecords,
   groupsCreate, groupsUpdate, groupsDelete,
   columnsCreate, columnsUpdate, columnsConvertToPriority, columnsDelete,
+  goalsProgress,
+  goalsPreview,
+  goalsForBoard,
   itemsCreate, itemsGet, itemsList, itemsSearch, itemsUpdate, itemsBulkUpdate, itemsBulkMove, itemsBulkDelete, itemsMove, itemsMoveToBoard, itemsDelete,
   commentsCreate, commentsList, activityList, activityUndo,
   membersList,

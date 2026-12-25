@@ -1,8 +1,8 @@
 import { expect, test } from "vitest";
 import { COLUMN_META, COLUMN_TYPE_ORDER, columnWidth, isKnownColumnType, isReadOnlyColumn } from "./meta";
 
-test("there are 24 column types, each with a label and a usable width", () => {
-  expect(COLUMN_TYPE_ORDER).toHaveLength(24);
+test("there are 25 column types, each with a label and a usable width", () => {
+  expect(COLUMN_TYPE_ORDER).toHaveLength(25);
   for (const type of COLUMN_TYPE_ORDER) {
     expect(COLUMN_META[type].label).not.toBe("");
     expect(COLUMN_META[type].width).toBeGreaterThanOrEqual(90);

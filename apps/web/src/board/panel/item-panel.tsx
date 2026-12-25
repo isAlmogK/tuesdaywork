@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { InlineEdit } from "@/components/inline-edit";
 import { Maximize2Icon, Minimize2Icon, XIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -22,7 +23,11 @@ import { ItemFiles } from "./item-files";
 import { PanelExpandedProvider, usePanelExpanded } from "./panel-expand";
 import { PanelSubitems } from "./panel-subitems";
 
-export function ItemPanel({ onOpenBoard }: { onOpenBoard?: () => void } = {}) {
+export function ItemPanel({ onOpenBoard, actions }: {
+  onOpenBoard?: () => void;
+  /** More header buttons, first in the row (My Work's Snooze). */
+  actions?(itemId: string): ReactNode;
+} = {}) {
   const api = useBoardApi();
   const { item: itemId } = useBoardUrl();
   const item = itemId ? api.itemsById[itemId] : undefined;
@@ -42,15 +47,15 @@ export function ItemPanel({ onOpenBoard }: { onOpenBoard?: () => void } = {}) {
           (e.currentTarget as HTMLElement | null)?.focus();
         }}>
         <PanelExpandedProvider value={expanded}>
-          {item ? <ItemPanelBody key={item.id} item={item} onOpenBoard={onOpenBoard} expanded={expanded} onToggleExpanded={toggleExpanded} /> : null}
+          {item ? <ItemPanelBody key={item.id} item={item} onOpenBoard={onOpenBoard} actions={actions} expanded={expanded} onToggleExpanded={toggleExpanded} /> : null}
         </PanelExpandedProvider>
       </SheetContent>
     </Sheet>
   );
 }
 
-function ItemPanelBody({ item, onOpenBoard, expanded, onToggleExpanded }: {
-  item: Item; onOpenBoard?: () => void; expanded: boolean; onToggleExpanded: () => void;
+function ItemPanelBody({ item, onOpenBoard, actions, expanded, onToggleExpanded }: {
+  item: Item; onOpenBoard?: () => void; actions?(itemId: string): ReactNode; expanded: boolean; onToggleExpanded: () => void;
 }) {
   const api = useBoardApi();
   const parent = item.parentId ? api.itemsById[item.parentId] : undefined;
@@ -83,6 +88,7 @@ function ItemPanelBody({ item, onOpenBoard, expanded, onToggleExpanded }: {
           {/* Expand, Copy, Delete and Close share one row, one size and the title's centre line; 44px on a touch screen.
               Below sm the panel is full width already, so Expand hides. */}
           <div className="flex shrink-0 items-center gap-0.5 pointer-coarse:[&_button]:size-11">
+            {actions?.(item.id)}
             <Tooltip>
               <TooltipTrigger asChild>
                 <Button size="icon-sm" variant="ghost" aria-label={sizeLabel} className="max-sm:hidden" onClick={onToggleExpanded}>

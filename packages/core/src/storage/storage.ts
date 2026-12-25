@@ -24,6 +24,8 @@ export interface FileStorage {
   presignPut?(key: string, opts: PresignPutOptions): Promise<string>;
   /** A short-lived URL the browser downloads from, with the given content type and disposition. S3 only. */
   presignGet?(key: string, opts: PresignGetOptions): Promise<string>;
+  /** Deletes incoming/ bytes older than `maxAgeMs`: uploads that were never finished. Drivers whose store can't do it alone (local disk, Vercel Blob). */
+  sweepIncoming?(maxAgeMs: number, now?: number): Promise<void>;
 }
 
 export const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;

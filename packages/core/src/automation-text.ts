@@ -293,6 +293,9 @@ export function describeValue(col: BoardColumnShape, value: unknown, board: Boar
       return typeof value === "object" && value !== null ? String((value as { address?: unknown }).address ?? "") : String(value);
     case "doc":
       return Array.isArray(value) ? plural(value.length, "doc") : "";
+    case "goal":
+      // Rules only check whether a Goal cell is empty; its progress is read with goals.progress.
+      return "a goal";
     case "tags":
       return Array.isArray(value) ? list(value.map(String)) : String(value);
     case "numbers":

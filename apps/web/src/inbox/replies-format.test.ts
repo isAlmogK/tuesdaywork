@@ -2,7 +2,7 @@ import type { ReplyLabel } from "@tuesday/core/automation-text";
 import { describe, expect, it } from "vitest";
 import {
   addedAsLead, boardOptions, dateRangeLabel, emptyReplies, filterTeam, followUpText, LABEL_CHOICES, labelChipColor, leavesView, localDay, mailboxOptions,
-  mergeReplies, needsYou, paramsOf, readInboxUrl, reasonLine, REPLY_VIEWS, repliesInput, repliesTabCount, replyRowId, replySender, replyTime,
+  mergeReplies, needsYou, paramsOf, readInboxUrl, reasonLine, REPLY_VIEWS, repliesInput, repliesTabCount, replyRowId, replySender, replyTime, urlView,
   shownLabel, type Reply,
 } from "./replies-format";
 
@@ -62,6 +62,7 @@ describe("row text", () => {
     expect(emptyReplies("not_interested")).toMatchObject({ message: "Nobody said no.", showAll: true });
     expect(emptyReplies("auto")).toMatchObject({ message: "No automatic replies.", showAll: true });
     expect(emptyReplies("done")).toEqual({ message: "Nothing is marked done.", hint: null, showAll: true });
+    expect(emptyReplies("summary")).toEqual({ message: "No replies in this summary.", hint: null, showAll: false });
   });
   it("says when marking a row done or not done takes it out of the view", () => {
     expect(leavesView("needs_you", true)).toBe(true);
@@ -71,6 +72,9 @@ describe("row text", () => {
     expect(leavesView("all", false)).toBe(false);
     expect(leavesView("not_interested", true)).toBe(false);
     expect(leavesView("auto", true)).toBe(false);
+    // A summary lists done and open alike.
+    expect(leavesView("summary", true)).toBe(false);
+    expect(leavesView("summary", false)).toBe(false);
   });
 });
 
@@ -185,5 +189,18 @@ describe("mergeReplies", () => {
       { team: B, replies: [reply({ threadKey: "b1", lastAt: at(11) }), reply({ threadKey: "b2", lastAt: at(10) })], nextCursor: "next" },
     ]);
     expect(rows.map((r) => r.threadKey)).toEqual(["a1", "b1", "b2"]);
+  });
+});
+
+describe("urlView", () => {
+  it("opens a summary when the address has both ends of a period, All with one, Needs you with none", () => {
+    expect(urlView({ from: "2026-12-12T08:00:00.000Z", to: "2026-12-19T08:00:00.000Z" })).toBe("summary");
+    expect(urlView({ from: "2026-12-12T08:00:00.000Z", to: null })).toBe("all");
+    expect(urlView({ from: null, to: "2026-12-19T08:00:00.000Z" })).toBe("all");
+    expect(urlView({ from: null, to: null })).toBe("needs_you");
+  });
+  it("opens All, not a summary of every board, when the address names a board that isn't one of the mailboxes'", () => {
+    expect(urlView({ from: "2026-12-12T08:00:00.000Z", to: "2026-12-19T08:00:00.000Z" }, false)).toBe("all");
+    expect(urlView({ from: "2026-12-12T08:00:00.000Z", to: "2026-12-19T08:00:00.000Z" }, true)).toBe("summary");
   });
 });

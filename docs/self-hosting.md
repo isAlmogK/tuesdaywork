@@ -2,6 +2,8 @@
 
 Free, with every feature, no member limit, no trial and nothing that locks.
 
+No server? [Deploy on Vercel](#deploy-on-vercel) sets Tuesday up from a button.
+
 Last run from a clean copy on 17 December 2026 (Node.js 22, pnpm 10, Postgres 19).
 
 ## What you need
@@ -103,10 +105,104 @@ invite, set this in `.env` and restart:
 TUESDAY_SIGNUP=invite
 ```
 
+## Deploy on Vercel
+
+Tuesday also runs on [Vercel](https://vercel.com), with no server to look after. A server of your own costs less. Choose
+this if you already use Vercel.
+
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2FisAlmogK%2Ftuesdaywork&root-directory=apps%2Fweb&project-name=tuesday&repository-name=tuesday&env=BETTER_AUTH_SECRET%2CTUESDAY_SECRET_KEY%2CCRON_SECRET%2CSMTP_URL%2CEMAIL_FROM%2CTUESDAY_OWNER_EMAILS%2CTUESDAY_SIGNUP&envDefaults=%7B%22TUESDAY_SIGNUP%22%3A%22invite%22%7D&envDescription=Three%20secrets%2C%20your%20SMTP%20account%2C%20your%20email%20and%20who%20may%20sign%20up.%20The%20guide%20explains%20each%20one.&envLink=https%3A%2F%2Fgithub.com%2FisAlmogK%2Ftuesdaywork%2Fblob%2Fmain%2Fdocs%2Fself-hosting.md%23deploy-on-vercel&stores=%5B%7B%22type%22%3A%22integration%22%2C%22integrationSlug%22%3A%22neon%22%2C%22productSlug%22%3A%22neon%22%2C%22protocol%22%3A%22storage%22%7D%2C%7B%22type%22%3A%22blob%22%2C%22access%22%3A%22private%22%7D%5D)
+
+The button copies this repository to your GitHub account and makes a Vercel project from it. It also creates a
+[Neon](https://neon.com) database and a private Vercel Blob store for uploaded files, and connects both to the project.
+The first build creates the tables.
+
+### What it costs
+
+Prices read in December 2026.
+
+| What | Cost |
+| --- | --- |
+| Vercel Pro | $20 a month, which includes $20 of usage. The Hobby plan can't run Tuesday: it allows a scheduled job once a day, Tuesday's runs every minute, and Vercel refuses the deploy |
+| Neon | A paid plan. The smallest size, running all month, was about $20. The every-minute job keeps the database awake, and the Free plan stops it part-way through the month |
+| Vercel Blob | By use, out of the usage Pro includes: about 2 cents a month for each gigabyte stored, and less for uploads and downloads |
+| Email | Whatever your SMTP account costs |
+
+### Before you click
+
+Have an SMTP account ready: people sign in with a link sent by email. Then make three secrets. This prints them:
+
+```bash
+for name in BETTER_AUTH_SECRET TUESDAY_SECRET_KEY CRON_SECRET; do echo "$name=$(openssl rand -base64 32)"; done
+```
+
+### What to fill in
+
+| Field | What to put |
+| --- | --- |
+| `BETTER_AUTH_SECRET` | The first secret |
+| `TUESDAY_SECRET_KEY` | The second. It encrypts saved AI keys and mailbox passwords, so keep a copy somewhere safe: without it they can't be read |
+| `CRON_SECRET` | The third. Vercel sends it with each scheduled call, so nobody else can run your jobs |
+| `SMTP_URL` | Your SMTP account, such as `smtp://user:password@smtp.example.com:587`. URL-encode the password |
+| `EMAIL_FROM` | The sender people see, such as `Tuesday <no-reply@example.com>`. Your SMTP account must be allowed to send from it |
+| `TUESDAY_OWNER_EMAILS` | Your email. Add more with commas |
+| `TUESDAY_SIGNUP` | Leave `invite`: only the owner emails and people invited to a team can create an account. `open` lets anyone who finds the address create a team |
+
+When Vercel asks about the database and the file store:
+
+- **Region:** choose Washington, D.C. (`iad1`) for both. The app runs there, and a database far from it makes every page slower.
+- **Neon plan:** choose a paid plan, not Free.
+
+### After the deploy
+
+1. In the Vercel project, open the production address under **Domains**, not the address of one deployment. Sign-in
+   links go to the production address.
+2. Sign in with the email you put in `TUESDAY_OWNER_EMAILS` and name your team.
+
+Uploads, automations and email work from the first sign-in. There is no bucket, CORS rule or cron job to set up.
+
+### Your own domain
+
+Add it under **Domains** in the Vercel project, then redeploy. Tuesday reads the project's address when it is deployed,
+so links in emails use the new domain after that. With more than one domain Vercel gives Tuesday the shortest. To choose
+another, set `BETTER_AUTH_URL` to it and redeploy.
+
+### Update
+
+Back up first: Neon can restore the database to an earlier moment.
+
+The copy the button makes is a repository of its own, not a fork, so GitHub has no "Sync fork" button for it. In a clone
+of your copy:
+
+```bash
+git remote add upstream https://github.com/isAlmogK/tuesdaywork.git
+```
+
+```bash
+git fetch upstream
+```
+
+```bash
+git reset --hard upstream/main
+```
+
+```bash
+git push --force
+```
+
+This makes your copy the same as Tuesday's code, so use it only if you haven't changed the code. If you have, merge
+`upstream/main` instead. Vercel builds the push, and the build runs the migrations before the new version goes live.
+
+### What is different on Vercel
+
+- Automations, emails and clean-up run from a scheduled call once a minute, not every five seconds, so a timed
+  automation can start up to a minute late.
+- Files are in Vercel Blob, not on disk. Back up the database and the Blob store.
+- `TUESDAY_FILES_DIR` and `TUESDAY_WORKER` do nothing there.
+
 ## Files
 
 Uploads go to `data/files` in the repository folder. To keep them elsewhere, set `TUESDAY_FILES_DIR`. To keep them in an
-S3-compatible bucket, set `STORAGE_DRIVER=s3` and the `S3_*` settings.
+S3-compatible bucket, set `STORAGE_DRIVER=s3` and the `S3_*` settings. On Vercel they go to the project's Vercel Blob store.
 
 ## Back up
 

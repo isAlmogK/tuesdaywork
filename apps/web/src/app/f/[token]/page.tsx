@@ -26,7 +26,7 @@ export default async function PublicFormPage({ params, searchParams }: {
       <FormShell>
         <h1 className="text-xl font-semibold">Sign in to answer</h1>
         <p className="text-sm text-muted-foreground">This form is for members of its team. Sign in with that team to fill it in.</p>
-        <Link href={`/sign-in?next=${encodeURIComponent(`/f/${token}`)}`} className="text-sm underline underline-offset-4">Sign in</Link>
+        <Link href={`/sign-in?next=${encodeURIComponent(`/f/${token}`)}`} target="_top" className="text-sm underline underline-offset-4">Sign in</Link>
       </FormShell>
     );
   }

@@ -3,7 +3,9 @@
 import { type RollupFunction, rollupFunctionsFor } from "@tuesday/core/computed";
 import type { Column } from "@/lib/types";
 import { useBoardApi } from "../../board-context";
+import { computedSummaryKind } from "../summary";
 import { SelectField, SettingsSection } from "./fields";
+import { GroupSummaryField } from "./group-summary-field";
 import { NumberFormatFields } from "./number-format-fields";
 
 const FUNCTION_LABELS: Record<RollupFunction, string> = {
@@ -43,7 +45,12 @@ export function RollupSettings({ column, onChange }: { column: Column; onChange(
           </>
         )}
       </SettingsSection>
-      {source && fn && fn !== "span" && fn !== "earliest" && fn !== "latest" ? <NumberFormatFields column={column} onChange={onChange} /> : null}
+      {source && fn && fn !== "span" && fn !== "earliest" && fn !== "latest" ? (
+        <>
+          <NumberFormatFields column={column} onChange={onChange} />
+          <GroupSummaryField value={computedSummaryKind(column)} onChange={(summary) => onChange({ ...s, summary })} />
+        </>
+      ) : null}
     </>
   );
 }

@@ -2,7 +2,7 @@
 
 export const FILTER_OPS = [
   "is", "is_not", "includes", "empty", "contains", "eq", "neq", "gt", "lt",
-  "overdue", "today", "this_week", "before", "after", "checked", "unchecked",
+  "overdue", "today", "this_week", "before", "after", "checked", "unchecked", "not_empty",
 ] as const;
 export type FilterOp = (typeof FILTER_OPS)[number];
 export type FilterValue = string | number | string[];

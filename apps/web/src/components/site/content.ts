@@ -330,7 +330,7 @@ export const SECTIONS = {
   },
   columns: {
     label: "Columns",
-    title: "24 column types",
+    title: "25 column types",
     /** In the app's order; the names are the app's (columns/meta.ts). content.test.ts checks them against core. */
     types: [
       { type: "status", name: "Status" },
@@ -357,6 +357,7 @@ export const SECTIONS = {
       { type: "formula", name: "Formula" },
       { type: "created", name: "Created" },
       { type: "last_updated", name: "Last updated" },
+      { type: "goal", name: "Goal" },
     ] as readonly { type: ColumnType; name: string }[],
   },
   next: {
@@ -364,7 +365,6 @@ export const SECTIONS = {
     title: "Coming next",
     badge: "Coming soon",
     items: [
-      { title: "Export everything", body: "Every board, doc and file in one download, whenever you want it." },
       { title: "Free guest and viewer roles", body: "Share boards with clients and stakeholders without paying for seats." },
     ],
   },
@@ -454,11 +454,12 @@ export const SECTIONS = {
       lines: [
         "Row-level security in Postgres keeps each team's data apart from every other team's.",
         "On Tuesday Cloud, the database is in the United States (AWS us-east-1) and uploaded files are on Cloudflare R2. When you self-host, it all lives on your own server.",
+        "Export everything from Settings as one zip: boards as CSV, docs as Markdown, your files, and all records as JSON.",
         "Open source under AGPL, so you can read the code that handles your data.",
         "Move to your own server any time: both run the same code on Postgres, so your data moves as a database copy.",
       ],
     },
-    leave: `Leave any time. If you stop paying, your data stays readable for ${PRICING.readableDaysAfterLapse} days.`,
+    leave: `Leave any time, with everything: one download holds your boards, docs, files and records. If you stop paying, your data stays readable for ${PRICING.readableDaysAfterLapse} days.`,
   },
   move: {
     label: "Move from monday",
@@ -613,6 +614,10 @@ export const FAQ: { q: string; a: string }[] = [
   {
     q: "Where is my data?",
     a: "In Postgres. On Tuesday Cloud, the database is in the United States (AWS us-east-1) and uploaded files are on Cloudflare R2. When you self-host, it all lives on your own server.",
+  },
+  {
+    q: "Can I get my data out?",
+    a: "Yes. An admin can export everything from Settings as one zip: every board as CSV, every doc as Markdown, uploaded files (up to 1 GB in one download), and all records as JSON. Anyone on the team can export one board to CSV, or one doc to Markdown or PDF. A board's CSV imports back into Tuesday.",
   },
   {
     q: "Do I need an AI key?",

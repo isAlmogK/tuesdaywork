@@ -19,6 +19,7 @@ export const COLUMN_HINTS: Record<string, string> = {
   long_text: "Longer notes", files: "Attachments", rating: "One to five stars", progress: "A percentage bar",
   location: "A place on the map", doc: "A Tuesday doc", formula: "Worked out from columns", rollup: "Summed from subitems",
   created: "When it was made", last_updated: "When it last changed", item_id: "A short number",
+  goal: "Progress that fills itself from your boards",
 };
 
 /** The types whose name or hint holds the query, ignoring case; a blank query keeps them all. */

@@ -355,6 +355,8 @@ html:has(.site) { scroll-behavior: smooth; }
 .markdown code { font-family: var(--font-mono); font-size: 0.875em; background: var(--muted); padding: 0.1em 0.3em; border-radius: 4px; }
 .markdown pre { background: var(--muted); padding: 0.75em 1em; border-radius: 6px; overflow-x: auto; }
 .markdown pre code { background: none; padding: 0; }
+/* Paper can't scroll: long code lines wrap (a doc's PDF). */
+@media print { .markdown pre { white-space: pre-wrap; overflow: visible; } }
 .markdown blockquote { border-left: 3px solid var(--border); padding-left: 1em; color: var(--muted-foreground); }
 .markdown table { border-collapse: collapse; }
 .markdown th, .markdown td { border: 1px solid var(--border); padding: 0.25em 0.5em; }

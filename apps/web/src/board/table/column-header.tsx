@@ -234,7 +234,9 @@ export function AddColumnCell({ scope }: { scope: "item" | "subitem" }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const label = (type: ColumnType) => COLUMN_META[type].label;
-  const groups = groupColumnTypes(searchColumnTypes(COLUMN_TYPE_ORDER, query, label));
+  // A goal is one item's target, so subitems can't have a Goal column (core refuses it too).
+  const types = scope === "item" ? COLUMN_TYPE_ORDER : COLUMN_TYPE_ORDER.filter((t) => t !== "goal");
+  const groups = groupColumnTypes(searchColumnTypes(types, query, label));
   const add = (type: ColumnType) => void api.createColumn({ scope, type, title: uniqueTitle(titles, COLUMN_META[type].label) });
   return (
     <div role="columnheader" className="flex items-center justify-center border-l border-grid-line">

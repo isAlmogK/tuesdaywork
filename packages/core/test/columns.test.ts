@@ -13,8 +13,8 @@ const email = { id: "c6", type: "email", title: "Email", settings: {} };
 const cols = [status, people, timeline, progress, rating, email];
 
 describe("column types", () => {
-  test("there are 24 types and each has settings", () => {
-    expect(COLUMN_TYPES).toHaveLength(24);
+  test("there are 25 types and each has settings", () => {
+    expect(COLUMN_TYPES).toHaveLength(25);
     for (const t of COLUMN_TYPES) expect(columnTypes[t].defaultSettings()).toBeTypeOf("object");
   });
 
@@ -87,6 +87,16 @@ describe("column settings (Plan 2c)", () => {
       expect(() => parseSettings(t, { width: 79 }), t).toThrow();
       expect(() => parseSettings(t, { width: 601 }), t).toThrow();
     }
+  });
+
+  test("formula and rollup keep a group summary, and leave it unset by default", () => {
+    expect(parseSettings("formula", { expression: "1 + 1", summary: "avg" }).summary).toBe("avg");
+    expect(parseSettings("rollup", { function: "max", summary: "none" }).summary).toBe("none");
+    expect("summary" in parseSettings("formula", undefined)).toBe(false);
+    expect("summary" in parseSettings("rollup", undefined)).toBe(false);
+    expect(() => parseSettings("formula", { summary: "median" })).toThrow();
+    // null removes it, back to the default.
+    expect("summary" in parseSettings("rollup", { summary: null }, { function: "sum", summary: "avg" })).toBe(false);
   });
 
   test("status and priority keep a doneLabelId that must be one of their labels", () => {

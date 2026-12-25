@@ -8,13 +8,13 @@ const LABEL_TYPES = new Set(["status", "priority", "dropdown"]);
 const TEXT_TYPES = new Set(["text", "long_text", "link", "email", "phone", "tags", "location"]);
 const COMPUTED_TYPES = new Set(["formula", "rollup"]);
 const TIMESTAMP_TYPES = new Set(["created", "last_updated"]);
-const VALUE_FREE: ReadonlySet<FilterOp> = new Set(["empty", "overdue", "today", "this_week", "checked", "unchecked"]);
+const VALUE_FREE: ReadonlySet<FilterOp> = new Set(["empty", "not_empty", "overdue", "today", "this_week", "checked", "unchecked"]);
 
 export const OP_LABELS: Record<FilterOp, string> = {
   is: "is", is_not: "is not", includes: "includes", empty: "is empty", contains: "contains",
   eq: "=", neq: "≠", gt: ">", lt: "<",
   overdue: "is overdue", today: "is today", this_week: "is this week", before: "is before", after: "is after",
-  checked: "is checked", unchecked: "is not checked",
+  checked: "is checked", unchecked: "is not checked", not_empty: "is not empty",
 };
 
 export function operatorsFor(type: string): FilterOp[] {
@@ -26,6 +26,8 @@ export function operatorsFor(type: string): FilterOp[] {
   if (type === "checkbox") return ["checked", "unchecked"];
   if (COMPUTED_TYPES.has(type)) return ["eq", "neq", "gt", "lt", "contains", "before", "after", "empty"];
   if (TIMESTAMP_TYPES.has(type)) return ["today", "this_week", "before", "after"];
+  // A goal's numbers come from goals.progress, not the cell, so it filters only on whether a goal is set.
+  if (type === "goal") return ["empty", "not_empty"];
   return [];
 }
 
@@ -88,6 +90,7 @@ export function matchesRule(item: Item, rule: FilterRule, ctx: FilterContext): b
   }
   const raw = item.values[column.id];
   if (rule.op === "empty") return isEmptyValue(raw);
+  if (rule.op === "not_empty") return !isEmptyValue(raw);
 
   if (LABEL_TYPES.has(column.type) || column.type === "people") {
     const wanted = asList(rule.value!);

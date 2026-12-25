@@ -85,13 +85,26 @@ const FORMULA_HELP = "Formula expressions read the item's own columns as {Title}
   "empty value counts as 0 in arithmetic. Example: IF(AND({Timeline#Start}, {Timeline#End}), DAYS({Timeline#End}, " +
   "{Timeline#Start}), \"N/A\").";
 
+const GOAL_HELP = "goal: on items, each item is one goal; on subitems, each subitem is a target of its parent goal. Its " +
+  "value says how the goal is measured, never the result; goals.progress reads the result. Value { measure, target?, start?, " +
+  "unit?, unitPosition?, status? }. measure is one of " +
+  "{ kind: \"board_done\", boardId, groupId? } (share of a board's items done), { kind: \"count\", boardId, groupId?, where? } " +
+  "(how many items), { kind: \"sum\", boardId, groupId?, columnId, where? } (a Numbers or Rating column added up), " +
+  "{ kind: \"item\", itemId, where? } (one item done, or matching where), { kind: \"subitems\" } (this item's own subitems done), " +
+  "{ kind: \"targets\" } (the mean progress of this item's subitems, each measured by its own subitem Goal cell) " +
+  "or { kind: \"manual\", current } (a number sent in: update current with items.update). subitems and targets are for items " +
+  "only. target is required for count, sum and manual and left out for the others; start (default 0) must differ from target, and a target below the start works. " +
+  "unit (up to 12 characters) is for manual only. where is { columnId, values: [label or option ids] } for a Status, Priority or " +
+  "Dropdown column of the source board, or { columnId, checked: true } for a Checkbox. status (on_track, behind, achieved, " +
+  "dropped) overrides the automatic status; leave it out to keep it automatic.";
+
 export const columnsCreate = defineAction({
   name: "columns.create",
   description: `Add a column to a board. scope is "item" (default) or "subitem". Types: ${COLUMN_TYPES.join(", ")}. ` +
     "progress, item_id, rollup and formula are computed and read-only. rollup (item scope): settings { sourceColumnId: " +
     "<subitem column id>, function } summarizes the item's subitems. formula: settings { expression } computes from the " +
     "item's columns. created / last_updated show the item's creation / last change time; write one with items.update " +
-    "(an ISO date-time or YYYY-MM-DD HH:MM:SS UTC) to backfill it. See columns.update for every setting. " + FORMULA_HELP,
+    "(an ISO date-time or YYYY-MM-DD HH:MM:SS UTC) to backfill it. See columns.update for every setting. " + FORMULA_HELP + " " + GOAL_HELP,
   input: z.object({ boardId: Id, scope: z.enum(["item", "subitem"]).default("item"), type: z.string(), title: z.string().min(1).max(100), settings: z.record(z.string(), z.unknown()).optional() }),
   output: ColumnSchema,
   kind: "write",
@@ -114,7 +127,8 @@ export const columnsUpdate = defineAction({
     "multiple and defaultToCreator (true: a new item is assigned to the person who creates it); rating max (5-10); timeline showDuration; rollup sourceColumnId (a subitem column of the board) and function " +
     "(numbers, rating or formula sources: sum|avg|min|max|count; timeline: span|days|count, days counting both ends; date: " +
     "span|earliest|latest|count; any other: count); formula expression (see below); rollup and formula unit, unitPosition " +
-    "and decimals for number results; every type width (80-600 px). A new title also becomes the label " +
+    "and decimals for number results, and summary (sum|avg|min|max|count|none: how a group's line brings the items' numbers " +
+    "together; unset, an avg, min or max rollup keeps its function and the rest are summed); every type width (80-600 px). A new title also becomes the label " +
     "of form questions that have syncTitle on (in their drafts). " + FORMULA_HELP,
   input: z.object({ columnId: Id, title: z.string().min(1).max(100).optional(), settings: z.record(z.string(), z.unknown()).optional(), position: z.number().optional() }),
   output: ColumnSchema,

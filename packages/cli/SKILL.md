@@ -37,6 +37,10 @@ every action from the CLI, MCP or REST.
   `tuesday items.update --itemId <id> --json '{"values": {"<status column id>": "<label id>"}}'`.
 - Status, priority and dropdown values are **label ids** from that column's `settings.labels` or `settings.options`.
 - People values are **user ids** from `tuesday members.list`. A `null` value clears a cell.
+- A Goal cell holds how a goal is measured, for example
+  `{"measure": {"kind": "count", "boardId": "<id>", "where": {"columnId": "<status column id>", "values": ["<label id>"]}}, "target": 20}`
+  or `{"measure": {"kind": "manual", "current": 12}, "target": 50, "unit": "k"}` (send a new `current` to update it).
+  `columns.create` describes every kind; `tuesday goals.progress --boardId <id>` reads each goal's number and status.
 - `items.search --query "spec"` finds items by name across boards.
 
 ## Forms

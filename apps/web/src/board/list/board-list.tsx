@@ -1,9 +1,9 @@
 "use client";
 
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { ChevronDownIcon, ChevronRightIcon, ListTreeIcon, MessageCircleIcon } from "lucide-react";
+import { ChevronDownIcon, ChevronRightIcon } from "lucide-react";
 import { useMemo, useRef } from "react";
-import { PeopleAvatars } from "@/columns/people/avatars";
+import { formatTimelineShort, type TimelineValue } from "@/columns/date/value";
 import { uiFor } from "@/columns/registry";
 import { accentColor } from "@/columns/shared/label-colors";
 import { BoardArt } from "@/components/empty-art";
@@ -17,7 +17,6 @@ import { InlineAdd } from "../inline-add";
 import { isEmptyValue } from "../panel/fold-fields";
 import { buildRows, type Row } from "../rows";
 import { GroupBar } from "../table/group-bar";
-import { commentLabel } from "../table/comment-label";
 import { openItem } from "../url-actions";
 import { useCollapsedGroups } from "../use-collapsed-groups";
 import type { Section } from "../view/group-by";
@@ -28,14 +27,14 @@ import { listFields } from "./list-fields";
 /** The rows a phone's list shows: the table's, without subitems or summaries. */
 type ListRow = Extract<Row, { kind: "group" | "item" | "add-item" }>;
 
-const LIST_HEIGHT: Record<ListRow["kind"], number> = { group: 48, item: 64, "add-item": 44 };
+const LIST_HEIGHT: Record<ListRow["kind"], number> = { group: 48, item: 44, "add-item": 44 };
 
 const NO_EXPANDED: ReadonlySet<string> = new Set();
 
 /**
  * The Table view on a phone (below 768px): the same sections the table takes (search, Person, Filter, Sort and Group
  * by apply), as a virtualised list. A group header folds its group (the table's collapse state), each item is a
- * two-line button that opens its panel, and each group ends with its add row. Nothing here selects, drags or edits a
+ * one-line button that opens its panel, and each group ends with its add row. Nothing here selects, drags or edits a
  * cell: editing happens in the item panel. `columns` are the view's visible item columns.
  */
 export function BoardList({ sections, subitems, columns }: {
@@ -85,7 +84,7 @@ export function BoardList({ sections, subitems, columns }: {
       case "group":
         return <ListGroupHeader group={row.group} count={row.count} collapsed={row.collapsed} onToggle={() => toggle(row.group.id)} />;
       case "item":
-        return <ListItemRow item={row.item} group={row.group} subitemCount={row.subitemCount} fields={fields} />;
+        return <ListItemRow item={row.item} group={row.group} fields={fields} />;
       case "add-item":
         return <ListAddRow group={row.group} target={row.target} />;
     }
@@ -131,12 +130,10 @@ function ListGroupHeader({ group, count, collapsed, onToggle }: { group: Group; 
 }
 
 /**
- * Line one is the name; line two the status as a solid pill, the date (red when overdue), up to three avatars, and at
- * the right the subitem and update counts. A field the item has no value for takes no space.
+ * One line: the name, then at the right the date (red when overdue; a Timeline as its short text) and the status as a
+ * solid pill. A field the item has no value for takes no space. People and the counts are in the item panel.
  */
-function ListItemRow({ item, group, subitemCount, fields }: {
-  item: Item; group: Group; subitemCount: number; fields: ReturnType<typeof listFields>;
-}) {
+function ListItemRow({ item, group, fields }: { item: Item; group: Group; fields: ReturnType<typeof listFields> }) {
   const api = useBoardApi();
   const ctx = api.cellContext;
   const temp = isTempId(item.id);
@@ -145,48 +142,27 @@ function ListItemRow({ item, group, subitemCount, fields }: {
     const ui = uiFor(column.type);
     return ui ? <ui.Cell value={item.values[column.id]} column={column} item={item} ctx={ctx} /> : null;
   };
-  const people = valued(fields.people) ? (item.values[fields.people.id] as string[]) : [];
   return (
     <button
       type="button"
       disabled={temp}
-      // group/row: the avatars' rings follow the row's hover fill.
-      className="group/row relative flex h-full w-full min-w-0 flex-col justify-center gap-1 overflow-hidden border-b border-grid-line pr-1 pl-3 text-left outline-none hover:bg-row-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-cell-focus disabled:opacity-60"
+      className="relative flex h-full w-full min-w-0 items-center gap-2 overflow-hidden border-b border-grid-line pr-1 pl-3 text-left outline-none hover:bg-row-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-cell-focus disabled:opacity-60"
       onClick={() => openItem(item.id)}
     >
       <GroupBar color={group.color} />
-      <span className="w-full truncate text-sm">{item.name}</span>
-      <span className="flex h-6 w-full min-w-0 items-center gap-2 text-xs text-muted-foreground">
-        {valued(fields.status) ? (
-          // The status column's own cell, as a pill (its label in text-xs, like the palette's).
-          <span className="flex h-6 w-fit min-w-12 max-w-40 shrink overflow-hidden rounded-sm [&>div]:text-xs">{cell(fields.status)}</span>
-        ) : null}
-        {valued(fields.date) ? (
+      <span className="min-w-0 flex-1 truncate text-sm">{item.name}</span>
+      {valued(fields.date) ? (
+        fields.date.type === "timeline" ? (
+          <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{formatTimelineShort(item.values[fields.date.id] as TimelineValue)}</span>
+        ) : (
           // The date column's own cell (an overdue date is red), without the table cell's side padding.
-          <span className={fields.date.type === "timeline" ? "flex h-6 w-32 shrink-0 [&>div]:px-0" : "flex h-6 shrink-0 [&>div]:px-0 [&>div>span]:text-xs"}>
-            {cell(fields.date)}
-          </span>
-        ) : null}
-        {people.length > 0 ? <span className="flex shrink-0"><PeopleAvatars ids={people} members={api.members} max={3} /></span> : null}
-        {subitemCount > 0 || item.commentCount > 0 ? (
-          <span className="ml-auto flex shrink-0 items-center gap-3 pl-1 tabular-nums">
-            {subitemCount > 0 ? (
-              <span className="flex items-center gap-1">
-                <ListTreeIcon className="size-4" aria-hidden />
-                <span aria-hidden>{subitemCount}</span>
-                <span className="sr-only">{subitemCount === 1 ? "1 subitem" : `${subitemCount} subitems`}</span>
-              </span>
-            ) : null}
-            {item.commentCount > 0 ? (
-              <span className="flex items-center gap-1">
-                <MessageCircleIcon className="size-4" aria-hidden />
-                <span aria-hidden>{item.commentCount}</span>
-                <span className="sr-only">{commentLabel(item.commentCount)}</span>
-              </span>
-            ) : null}
-          </span>
-        ) : null}
-      </span>
+          <span className="flex h-6 shrink-0 text-muted-foreground [&>div]:px-0 [&>div>span]:text-xs">{cell(fields.date)}</span>
+        )
+      ) : null}
+      {valued(fields.status) ? (
+        // The status column's own cell, as a pill (its label in text-xs, like the palette's).
+        <span className="flex h-6 w-fit min-w-12 max-w-28 shrink-0 overflow-hidden rounded-sm [&>div]:text-xs">{cell(fields.status)}</span>
+      ) : null}
     </button>
   );
 }

@@ -169,6 +169,7 @@
 - `POST /api/uploads` (start), `PUT /api/uploads/local` (local disk only), `POST /api/uploads/finish`, and
   `GET /api/files/{id}` (download): see Docs, files and import. The old multipart `POST /api/files` and
   `POST /api/import/upload` are gone.
+- `GET /api/boards/{id}/csv`, `GET /api/export` (admins) and `/docs/{id}/print` (route group `(print)`): see Exports.
 - `/f/<token>`: a public form, outside `(app)`. `proxy.ts` lets `/f/` through without a session (`isPublicPath`).
   `POST /api/forms/<token>`: its submissions (up to 5 files of 10 MB per file question, each uploaded first and sent as an
   upload token). See Forms.
@@ -189,7 +190,7 @@
   `/settings/tokens` redirects here.
 
 ## Column types
-24 types in `packages/core/src/columns/types.ts`. Values are stored in `items.values` (JSON keyed by column id),
+25 types in `packages/core/src/columns/types.ts`. Values are stored in `items.values` (JSON keyed by column id),
 validated by `validateValues`. `progress`, `item_id`, `rollup` and `formula` are computed and cannot be written.
 `files` holds up to 50 file ids and is changed only by `files.create`, `files.upload` and `files.delete`, never by
 `items.update`. Any column with `settings.readOnly` refuses writes (`validateValues`); imports use it for unsupported
@@ -202,6 +203,14 @@ the rule builder can't set a Doc cell and offers only "is empty" / "is not empty
 `docs.list` takes `boardId` (the docs in that board's Doc cells, sorted by title) or `query` alone (team-wide, the 20
 newest). The web board loads `docs.list({ boardId })` into `CellContext.docs` for the chips. Editor:
 `apps/web/src/columns/doc/`.
+
+`goal` (item or subitem scope: a subitem's Goal cell is a target of its goal; specs `2026-12-20-tuesday-goals-board-design.md`
+and `2026-12-20-tuesday-goals-view-design.md`)
+holds how a goal is measured, never the result: `GoalValueSchema` in `columns/types.ts` is `{ measure, target?, start?,
+unit?, unitPosition?, status? }`, and `measure` is one of `board_done`, `count`, `sum`, `item`, `subitems` or `manual`.
+The cross-field rules sit in the schema: `count`, `sum` and `manual` need a `target` that differs from `start`; the
+other kinds refuse `target` and `start`; only `manual` takes `unit`. Its column settings are empty. `checkGoalRefs`
+(`actions/goals.ts`) runs next to `checkDocIds` in `cleanValues` and in My Work quick add. See Goals board below.
 
 `location` holds `{ address, lat?, lng? }`. The `locations.search` action calls `ctx.geocoder` (`RunDeps.geocoder`);
 without one it returns `unavailable` (the MCP tool `locations_search` exists like every action). `nominatimGeocoder`
@@ -228,6 +237,10 @@ sort keys and filters (`FilterContext.computed`). Item outputs don't carry compu
   formulas reading formulas stop at 10, cycles are refused on save. Errors show as "Error" with the reason on hover.
 - Both take `unit`, `unitPosition`, `decimals` for number results; a sum/avg/min/max rollup without its own unit uses
   its numbers source's.
+- Both show in a group's summary row (`board/table/summary.ts`, `computedSummary`), worked out from each item's
+  computed value: numbers by the column's `summary` setting (sum/avg/min/max/count/none, "Group summary" in the
+  settings dialog; unset, an avg, min or max rollup keeps its function and everything else is summed), in the column's
+  number format; dates and spans as the group's earliest day to its latest. Text, Yes/No and errors show nothing.
 - `columns.create` / `columns.update` run `checkComputed` (`actions/columns.ts`) against the board's columns: on create
   always, on update only when `sourceColumnId`, `function` or `expression` changes value (the board sends every key
   back with a width change).
@@ -389,6 +402,90 @@ core's `doneLabelIds` in `src/my-work/assignment.ts`). Marking an item done sets
   lists; the page loads them for admins with `loadWorkspaceLists` (`server/sidebar-data.ts`), alongside its other
   calls.
 
+## Goals board
+A goal is an ordinary item on an ordinary board; its Goal cell fills
+its own progress and status from the team's other boards. There is no Goals page and no goal table, and no migration
+(values live in `items.values`).
+- **Value:** see `GoalValueSchema` and `GoalWhere` in `packages/core/src/columns/types.ts`. A `where` narrows by a Status,
+  Priority, Dropdown (any option matches) or Checkbox column of the source board (`GOAL_WHERE_TYPES`); a `sum` adds up a
+  Numbers or Rating column (`GOAL_SUM_TYPES`).
+- **Write checks:** `checkGoalRefs` checks only ids newly written, so a goal whose source was deleted later does not
+  block other edits to the row. The board and item must be live and the group, column and labels must belong to the
+  source board, else `not_found` (another team's id, or a missing group, column or item) or `invalid` with
+  `details.fields` (a group of another board, a wrong column type, unknown label ids).
+- **`goals.progress({ boardId })`** (read, member; `actions/goals.ts`) returns one entry for each top-level item with
+  a value in a Goal column (at most 500). `current` and `target` come from: `board_done`, the done items of the board
+  (or group) over all its items, by the source board's done rule (`statusColumnOf`, `doneLabelIds`); `count`, the items
+  matching `where` against the value's `target`; `sum`, a Numbers or Rating column added up over those items, with the
+  unit and position of its Numbers column; `item`, 1 when that item is done (or matches `where`) over 1; `subitems`,
+  the goal item's subitems done by the goal board's first subitem Status column over all of them; `manual`, the value's
+  `current` over its `target`. Only top-level source items count. It runs one aggregate query per source board (not
+  per goal), plus a few fixed reads. A deleted board, group, item or column gives `problem` (`source_missing`,
+  `column_missing`, `no_status_column`) and no ratio.
+- **Status** (`goals/status.ts`, pure): `ratio` is `(current - start) / (target - start)`, never below 0, null when it
+  cannot be worked out. A person's `status` override wins (`statusAuto` false). Else a problem gives none, done gives
+  `achieved`, a due date before the caller's today gives `overdue`, and with a due date and a ratio the goal is
+  `on_track` when the ratio is within 0.10 of `expected`, else `behind`. `expected` is the share of the span from the
+  start day (the Timeline start when the board dates items by a Timeline, else the day the item was created) to the due
+  date (`itemDate`) that has passed. An `item` goal has no pace, so it is done, overdue or without a status.
+- **Template:** `boards.create` takes `template: "goals"`: a "Goals" group, the item columns Owner (People), Progress
+  (Goal) and Due date (Date), the subitem columns Owner, Status, Progress (Goal) and Due date, `views: ["goals"]` and
+  the `target` icon.
+- **Targets**: a goal measured by `{ kind: "targets" }` is the mean of
+  its subitems, each a target with its own Goal value in the board's first subitem Goal column (`board_done`, `count`,
+  `sum`, `item` or `manual`; `subitems` and `targets` are refused there). `goals.progress` returns target entries after
+  their goal (`parentId`, `name`; due falls back to the goal's; 500 goals and 500 targets at most). For the goal,
+  `target` is the number of targets, `current` how many are done, `ratio` the mean of each target's ratio capped at 1
+  (a target that is not connected or has a problem counts 0), and it is done when every target is.
+- **`goals.preview({ value })`** (read, member) returns what `goals.progress` would for a value before it is saved
+  (`current`, `target`, `start`, `ratio`, `done`, unit, `source`, `problem`), and writes nothing. It refuses `subitems`
+  and `targets`, and keys field errors under `value`. The connect step's "Right now" box reads it.
+- **`goals.forBoard({ boardId })`** (read, member) returns the goals on other boards that count this one: a measure
+  of items done, a count or a sum on the board, or one item that is on it. A target that counts the board lists its
+  goal, once; the board's own Goal cells are left out. Each entry has `boardId` and `boardName` (where the goal is),
+  `itemId`, `name`, `ratio`, `done`, `status` and `problem`, read with `goals.progress`'s own code (`boardProgress`) for
+  each holding board (at most 10 boards, 20 goals). The board page loads it with the board, and the header shows it
+  beside the board's name (`board/goals/board-goals.tsx`): one goal is a chip with a 16px ring, its name and percent
+  that opens the goal (`/boards/<its board>?item=<goal>`); several are "3 goals" with a list. `use-board.ts` reads it
+  again 1.5 seconds after a saved item change, only while the board has such goals.
+- **Goals view** (web, `apps/web/src/board/goals/`): `goals` is an added view (`BOARD_ADDED_VIEWS`, stored in
+  `boards.views`, first in tab order). A board that has it is a goals board (`isGoalsBoard` in `board/url-state.ts`):
+  its items show only as goal cards, so it has no Table or Kanban tab, it opens on Goals, and an old `?view=table` or
+  `?view=kanban` link shows Goals (`defaultView`, `shownView`). Goals has no Remove view, and Add view never offers Goals (`viewsToAdd`): a goals board comes only from "New goals"
+  (`boards.update` still accepts `goals` in `views`), and on a goals board Add view offers nothing and the tab row is
+  left out while Goals is the only tab. Migration
+  `0059_goals_view.sql` added the view to the goals boards made from the template before it (the `target` icon and an
+  item Goal column); another board with a Goal column keeps its table and its Goal cells. Each top-level item is a
+  card: a ring in the status colour, the number, a chip that opens the source board, the targets with their own bars,
+  a footer with the owner and the due date, and a dashed card for a goal that is not set up. Status chips above the
+  cards filter them (`goals/summary.ts`, local state, not saved). The toolbar is New goal and Search
+  (`BoardToolbar`'s `searchOnly`), and Automate shows only when the board has rules (`AutomateButton`'s
+  `onlyWithRules`). With more than one group, every group shows its title (an empty
+  one too, unless the view is searched or filtered): the title renames in place and has the table's group menu
+  (`table/group-menu.tsx`: Color, Move up and down, Add group, Delete) and its own New goal. A goals board's columns
+  can't be changed in the web app (that was the table's job); the item panel edits a goal's other fields. A goal is made and
+  edited in one dialog (`goals/goal-dialog.tsx`): the name, the form
+  (`columns/goal/goal-form.tsx`: how it's measured as a list of rows, `measure-rows.tsx`), the due date and the owner,
+  beside a live preview of the card (`goals.preview`). New goal is one `items.create` with every value; an edit saves
+  the Goal value, then the name, due date and owner. A table's Goal cell opens the same form in a popover
+  (`editor.tsx`) without the name, date, owner and preview. "New from today" on a counted or summed goal is a draft
+  flag, not a new field: it saves `start` as the source's number at that moment and `target` as that plus the number
+  typed (`buildGoal` in `draft.ts`), and such a goal shows what was gained, `current - start` of `target - start`,
+  wherever its numbers show (`countsGained` in `value.ts`). On a goals board the item panel's subitems section reads
+  "Steps" or "Targets" for a goal measured by them and is left out otherwise, unless the goal already has subitems
+  (`panel/panel-subitems.tsx`).
+- **Elsewhere:** forms, import and automation rules never set a Goal cell; rules can check "is empty" / "is not empty"
+  (`automations/validate.ts` refuses a Goal value). MCP, REST and the CLI get `goals_progress` like every action; the
+  value shape is in the `columns.create` description (`GOAL_HELP`) and `packages/cli/SKILL.md`.
+- **Web** (`apps/web/src/columns/goal/`): the board page loads `goals.progress` when the board has a Goal column
+  (`app/(app)/boards/[boardId]/page.tsx`) and `useBoard` keeps it in `CellContext.goals`, keyed by `goalKey(itemId,
+  columnId)`. It is fetched again through `uiCall` after any saved item change on that board, and the latest answer wins.
+  The cell is a bar, the numbers and a status pill; a problem shows muted text and an unloaded cell shows "–". The
+  editor saves through `CellContext.saveValue` (the refusal comes back as field errors and the editor stays open; Undo
+  works). The cell sorts by ratio and filters with "is empty" / "is not empty". "New goals" is in the sidebar
+  workspace menu (name field filled with "Goals") and on the workspace and folder pages (created at once). Add column
+  hides Goal for subitems.
+
 ## Web app (`apps/web`)
 - Next.js 16 App Router. `src/lib/core.ts` creates the process-wide `db`, `bus` and `auth` (cached on
   `globalThis` so dev reloads reuse them) and exports `getCaller(headers, via?)` and
@@ -490,7 +587,8 @@ core's `doneLabelIds` in `src/my-work/assignment.ts`). Marking an item done sets
   combinations of dropdown options or people, or date buckets by week (Mondays) or month, with a "No <column>" section
   last.
 - The table turns sections into virtual rows (`board/rows.ts`: group header, items, subitems, an add-item row, and a
-  summary row with label bars, number sums/averages, avatars and date ranges; an empty section has no summary row),
+  summary row with label bars, number sums/averages (Numbers, Formula and Rollup columns), avatars and date ranges; an
+  empty section has no summary row),
   rendered with TanStack Virtual so only on-screen rows are in the DOM. The kanban turns them into lanes; it defaults
   to the first status column. Items move between sections only when grouped by board groups (`items.move`) or a
   status/priority column (sets the value). The table drags rows by their handle (see Board rows below).
@@ -570,10 +668,13 @@ core's `doneLabelIds` in `src/my-work/assignment.ts`). Marking an item done sets
     the branch.
   - `BoardList` takes `result.sections` like the table, builds rows with `buildRows` (sections with no rows dropped, no
     summary rows, subitems never expanded), uses `newItemTarget` for each section's add target and `useCollapsedGroups`
-    (shared with the table and the timeline), and is virtualised: group header 48px, item 64px, add row 44px, in 16px
-    gutters. An item row is a button that calls `openItem`; its fields come from `listFields` (`board/list/list-fields.ts`,
-    pure, tested): the board's first status, date and people columns, in that order, and a field with no value is not
-    drawn. Cells are the columns' own `Cell`s. The add row is `InlineAdd` and calls `api.createItem`. New item in the
+    (shared with the table and the timeline), and is virtualised: group header 48px, item 44px, add row 44px, in 16px
+    gutters. An item row is a one-line button that calls `openItem`: the name, then at the right the date and the status
+    pill. Its fields come from `listFields` (`board/list/list-fields.ts`, pure, tested): the board's first status that
+    isn't a priority and its first date (a timeline when it has no date), and a field with no value is not drawn. The
+    status and a date are the columns' own `Cell`s; a timeline is `formatTimelineShort` text. People and the subitem and
+    update counts are not on the row (they are in the item panel). Below 640px the board header's New group button is
+    an item of the board menu instead, so the name keeps its room. The add row is `InlineAdd` and calls `api.createItem`. New item in the
     toolbar opens the panel on a phone (there is no table to rename in).
   - The item panel's `SheetContent` is `data-[side=right]:w-full sm:data-[side=right]:w-3/4` (expanded:
     `sm:data-[side=right]:w-[calc(100%-3rem)] sm:max-w-4xl`, see Email on items); `item-fields.tsx` is one
@@ -799,7 +900,8 @@ Code: `packages/core/src/plans/`.
 ## Notices and the hourly job
 - `runHourly` (`plans/hourly.ts`) runs from `GET /api/cron/hourly` (Vercel Cron at 7 minutes past, `vercel.json`, the
   same `CRON_SECRET` as the minute job) and, on a self-hosted server, from the worker once an hour. With plans `cloud` it
-  sends the notices and deletes the teams that are due; always, it purges old file bytes (200 a run). Each part, and each
+  sends the notices and deletes the teams that are due; always, it purges old file bytes (200 a run) and, where the
+  storage has `sweepIncoming` (local disk, Vercel Blob), deletes unfinished uploads older than a day. Each part, and each
   team, fails on its own, and it stops before its time budget.
 - **Notices** (`plans/notices.ts`), to a team's owners and admins, each once, recorded in `plan_emails` by kind and the
   deadline's date: `trial_3_days`, `trial_1_day`, `trial_ended`, `plan_ended` (at `paid_until`; there is no reminder before
@@ -884,7 +986,10 @@ What the launch review added or fixed, so the next change keeps it.
   file can't hide rows from the size check.
 - **Headers** (`apps/web/next.config.ts`): `Content-Security-Policy` limits framing, `base`, objects and form targets
   (`frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'`). It does not limit script and
-  connection sources yet; that needs a report-only period first. Also `X-Frame-Options: DENY`, `nosniff`, a
+  connection sources yet; that needs a report-only period first. Public forms (`/f/...`) are the one page other sites may
+  put in a frame: they send `frame-ancestors *` and no `X-Frame-Options`, and are left out of the main rule because a
+  second rule could only add to it. A framed form has no session (the cookie is `SameSite=Lax`), so a team-only form shows
+  its Sign in link there. Everything else also sends `X-Frame-Options: DENY`; all pages send `nosniff`, a
   `Referrer-Policy` and a `Permissions-Policy`; `/unsubscribe` and `/accept-invite` send `no-referrer` because their
   addresses carry a secret. `/api/files` sends its own stricter policy, and `X-Powered-By` is off.
 - **Connecting an app.** The OAuth consent screen names where approving sends access (`destination` in
@@ -1348,21 +1453,29 @@ Replies work (see "Replies" below) a mailbox can feed several boards, and replie
 ## Docs, files and import
 - Migrations `0012_docs_files_import` and `0013_docs_files_import_rls` (policies and SELECT/INSERT/UPDATE grants; deletes
   are soft). Tables `folders` (nest 3 deep), `docs` (markdown), `files`, `import_jobs`; each is tenant-scoped.
-- Storage: core's `FileStorage` (`put`, `get`, `exists`, `size`, `move`, `delete`, and optional `presignPut` and
-  `presignGet`) is injected as `RunDeps.storage` (`ctx.storage`), like AI. `storageFromEnv`
+- Storage: core's `FileStorage` (`put`, `get`, `exists`, `size`, `move`, `delete`, and optional `presignPut`,
+  `presignGet` and `sweepIncoming`) is injected as `RunDeps.storage` (`ctx.storage`), like AI. `storageFromEnv`
   (`packages/core/src/storage/from-env.ts`) picks the driver from `STORAGE_DRIVER`:
   - `local` (default): `LocalDiskStorage` under `TUESDAY_FILES_DIR` (default `./data/files`, relative to the repo root,
     git-ignored). It has no presigned URLs.
   - `s3`: `S3Storage` for Cloudflare R2, AWS S3 or MinIO. It reads `S3_ENDPOINT`, `S3_BUCKET`, `S3_REGION`,
     `S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY`, and signs short-lived URLs.
+  - `blob`: `BlobStorage` (`storage/blob.ts`, `@vercel/blob`) for a private Vercel Blob store. It passes no
+    credentials: the SDK uses the OIDC token of a project connected to the store (`BLOB_STORE_ID`), else
+    `BLOB_READ_WRITE_TOKEN`. It signs upload URLs (`issueSignedToken` then `presignUrl`: one key, at most the file's
+    size, until the upload token expires) and has no `presignGet`, because a signed Blob address can't set the file's
+    name or type, so downloads stream through `GET /api/files/[id]`. `move` is copy then delete.
+  With `STORAGE_DRIVER` unset on Vercel, a connected Blob store (`BLOB_STORE_ID` or `BLOB_READ_WRITE_TOKEN`) selects
+  `blob`; without one the app refuses to start ("On Vercel, connect a Blob store or set STORAGE_DRIVER=s3").
   Keys are `files/{fileId}`, `imports/{jobId}` and `incoming/{uuid}`, never user input.
 - Uploads go straight to storage in three steps, so file bytes never pass through a Vercel function:
   1. `POST /api/uploads` (start) checks the caller and the size (25 MB), and returns a signed upload token
      (`packages/core/src/storage/upload-token.ts`), the URL to PUT to and the headers to send. The purpose is `file`,
      `import` or `form`.
-  2. The browser PUTs the bytes to the presigned R2 URL, or to `PUT /api/uploads/local` on local disk. The bytes land
-     under `incoming/`. The local route also deletes `incoming/` files older than a day (`sweepIncoming`); on R2 a
-     lifecycle rule deletes them after a day.
+  2. The browser PUTs the bytes to the presigned R2 or Vercel Blob URL, or to `PUT /api/uploads/local` on local disk.
+     The bytes land under `incoming/`. The local route also deletes `incoming/` files older than a day
+     (`sweepIncoming`); on R2 a lifecycle rule deletes them after a day; on Vercel Blob the hourly job does
+     (`BlobStorage.sweepIncoming`).
   3. `POST /api/uploads/finish` checks the token, moves `incoming/` to `files/` or `imports/`, then runs
      `files.create` (UI-only) or `import.upload`. If the action refuses, the bytes are deleted. `files.create` checks
      that the bytes are stored.
@@ -1480,6 +1593,27 @@ Replies work (see "Replies" below) a mailbox can feed several boards, and replie
   - A crash between storing bytes and committing can leave orphaned bytes. There is no sweep.
   - A deployment with `idle_in_transaction_session_timeout` set could cut a long `import.run`.
   - The Playwright journey (`e2e/docs-files-import.spec.ts`) runs in CI only.
+
+## Exports
+Everything a team has can leave as ordinary files.
+- **A board as CSV:** `boards.export({ boardId })` (read, member, on every surface) returns `{ fileName, csv, items }`.
+  `src/export/board-csv.ts` lays it out as monday.com's own export does (the board's name, then per group its name, a header
+  row and its items, each parent followed by a Subitems table), which `import/parse.ts` reads back. Ids become names,
+  people their emails, dates `YYYY-MM-DD` (and ` HH:MM` with a time), a timeline `from to to`. `src/export/csv.ts` writes a
+  BOM and CRLF, and puts an apostrophe before text a spreadsheet would run as a formula; the import takes it off.
+  `GET /api/boards/{id}/csv` sends it to the browser in pieces, because Vercel caps a response sent whole at 4.5 MB.
+- **A doc:** Markdown is made in the browser from the draft on screen (`apps/web/src/docs/export.ts`): the title is the first
+  heading and `tuesday://item` links become web links. PDF saves the draft, then opens `/docs/{id}/print`, which calls
+  `window.print()`; there is no PDF code on the server.
+- **Everything:** `GET /api/export?files=1` streams one zip. `export.manifest` (names, places and the files' total size) and
+  `export.records({ kind, after })` (pages in id order) are admin reads and web only (`uiOnly`). Columns are picked by name in
+  `actions/export.ts`, so a new column stays out until someone adds it; never add `forms.token`,
+  `automations.webhook_secret`, `mailboxes.secret` or a storage key. `server/team-export.ts` lays out the paths (unique,
+  ignoring case) and `server/zip.ts` writes the zip with fflate, one entry at a time and nothing held in memory. Each entry
+  is its own action call, so no transaction stays open. A file missing from storage, or a board or doc deleted meanwhile, is
+  named in README.txt; any other error breaks the download off, so a partial zip never looks whole.
+- Limits: `maxDuration` is 300 s, so uploaded files are left out over 1 GB (`filesFit`), and fflate writes no zip64 (4 GB,
+  65,535 entries). A read-only team can still export; a locked one can't, as with every action.
 
 ## Automations
 
@@ -1677,8 +1811,11 @@ replies, the Replies tab) and B (labels, rules, the summary).
 | `mailboxes.readWarmupTag` | read | admin | all |
 
   `mailboxes.connect` and `update` take `boardIds`, `boardId` (new people), `warmupTag` and `readWithAi`. `replies.list`
-  gives one row per mailbox and thread, newest first, 50 a page, by view (`needs_you`, `all`, `not_interested` with `remove_me`, `auto`),
-  mailbox, board and the latest message's time, with the Needs you count. Needs you holds conversations whose latest
+  gives one row per mailbox and thread, newest first, 50 a page, by view (`needs_you`, `all`, `done`, `not_interested` with `remove_me`, `auto`, `summary`),
+  mailbox, board and the latest message's time, with the Needs you count. `summary` needs `from` and `to` and lists what
+  a replies summary counted for that period (`writeReplySummary`'s rule: the latest received message was stored in it,
+  and has a label or was sent in it), done or not; there `from` and `to` are the period, not a filter on the latest
+  message's time. Needs you holds conversations whose latest
   message was received, is engaged, is not an automatic reply and is not done; answering takes it out, from Tuesday or
   Gmail. Conversations of trashed boards are left out (a disconnect deletes a mailbox's kept conversations). `replies.addAsLead` runs the board's
   oldest enabled email rule for the reply whatever its conditions say, or creates an item named after the sender with
@@ -1706,13 +1843,20 @@ replies, the Replies tab) and B (labels, rules, the summary).
 - **Retention** (`cleanUp` in `automations/runner.ts`): a kept message with no item and the label Out of office,
   Auto-reply or Not relevant is deleted 30 days after it was sent.
 - **Web.** Inbox (`inbox/inbox-tabs.tsx`, full page width): the page tabs Notifications and Replies (`/inbox?tab=replies`, with a Needs
-  you count). `replies-view.tsx` has the views Needs you, All (every conversation not marked done), Done (marked done: the
-  latest received message has `handled_at`), Not interested and Auto on one full-width tabs line (the shortcuts button
+  you count). `replies-view.tsx` has the views Needs you, All (every conversation somebody replied in that isn't marked done; one nobody answered is only on its item), Done (marked done: the
+  latest received message has `handled_at`, passing over automatic replies nobody marked, so an out of office that
+  meets a follow-up doesn't bring a done conversation back, `doneBy` and `DONE_AT` in `actions/replies.ts`; not done
+  clears every received message's mark), Not interested and Auto on one full-width tabs line (the shortcuts button
   at its end; narrow, the line scrolls sideways), filters for team, mailbox and board on a row under it (each only when
   there is a choice), one row per conversation with the label chip (`reply-label.tsx`), its reason and a Mark done button, and keys
   (j, k, Enter, e). A row with an item opens the item on its Emails tab; a row with none opens `reply-panel.tsx` (thread,
-  reply box, Add as lead, Mark done, Change label). A summary entry in Notifications opens Replies on All, with its
-  board and time range (so only its open conversations). An item's Emails tab shows the chip and reason on received emails, with Change label. Settings →
+  reply box, Add as lead, Mark done, Change label). A summary entry in Notifications opens Replies in its
+  summary view (`RepliesViewKind` `"summary"`, not on the views line): `replies.list` view `summary` for its board and
+  period, under one header line ("Replies summary: {board}", the period, Close summary) in place of the views line and
+  the filters; done rows say "Done", the team filter doesn't apply, and Close summary goes to Needs you and clears the
+  board and period from the address. An address with both `from` and `to` opens it too (`urlView`); one of them alone
+  opens All, and so does a period whose board isn't one of the mailboxes' (deleted, or its mailbox is gone), so a
+  summary never lists every board. Close summary moves focus to the list. An item's Emails tab shows the chip and reason on received emails, with Change label. Settings →
   Email has the boards of a mailbox, "New people go to", the warm-up tag, the switch "Read replies with AI" and "Default
   mailbox for new emails". The rule builder has the condition "AI reads it as", the trigger "a reply arrives on an
   item" and the action "send the replies summary to".
@@ -1809,7 +1953,7 @@ replies, the Replies tab) and B (labels, rules, the summary).
   "Couldn't save: <message>" until the next edit; switching forms or leaving the tab sends the unsaved edits once,
   after that form's save in flight; leaving the page with unsaved edits asks first; the draft is reloaded when the
   window regains focus with nothing unsaved). The top bar has the picker (title, answers, one state badge, "Needs fixing") and New form; Edit, Design
-  and Settings; the save status, Preview (Desktop/Mobile tabs, "Preview doesn't send answers"), Share (Copy link, Open
+  and Settings; the save status, Preview (Desktop/Mobile tabs, "Preview doesn't send answers"), Share (Copy link, Copy embed code, Open
   form, Accepting answers) and Publish. The badge (`publishState` in `forms/draft.ts`) is Draft, Live, Live · unpublished
   changes, Paused or Paused · unpublished changes (published with Accepting answers off); an edit still saving counts as
   a change. Publish says "Publish" before the first publish and "Publish changes" after; with nothing new it is disabled
@@ -1847,9 +1991,18 @@ replies, the Replies tab) and B (labels, rules, the summary).
   bucket needs a CORS rule for the app's origin (PUT, GET, header `content-type`) and a lifecycle rule that deletes the
   `incoming/` prefix after one day.
 - Email: AWS SES over SMTP. `SMTP_URL` is `smtps://<SMTP user>:<URL-encoded SMTP password>@email-smtp.us-east-1.amazonaws.com:465`.
-- App address: `resolveAppUrl()` (`apps/web/src/lib/app-url.ts`) uses `BETTER_AUTH_URL`, else
-  `https://$VERCEL_BRANCH_URL`, else `http://localhost:3000`, so preview deployments sign in on their own address.
-  Production, and self-hosting anywhere but localhost, must set `BETTER_AUTH_URL` to the public address.
+- App address: `resolveAppUrl()` (`apps/web/src/lib/app-url.ts`) uses `BETTER_AUTH_URL`; else, when `VERCEL_ENV` is
+  `production`, `https://$VERCEL_PROJECT_PRODUCTION_URL` (the project's shortest production domain, read at deploy
+  time); else `https://$VERCEL_BRANCH_URL`, so preview deployments sign in on their own address; else
+  `http://localhost:3000`. Tuesday Cloud sets `BETTER_AUTH_URL`. Self-hosting anywhere but Vercel and localhost must
+  set it to the public address.
+- Deploy to Vercel button (the link is
+  in `README.md` and `docs/self-hosting.md`): a `vercel.com/new/clone` link for the public repository with
+  `root-directory=apps/web`. Its `stores` create a Neon database and a private Blob store, and its `env` asks for
+  `BETTER_AUTH_SECRET`, `TUESDAY_SECRET_KEY`, `CRON_SECRET`, `SMTP_URL`, `EMAIL_FROM`, `TUESDAY_OWNER_EMAILS` and
+  `TUESDAY_SIGNUP` (pre-filled `invite`). The installer sets no storage, database or address variable: the Blob
+  driver and the production address above are the defaults there. It needs Vercel Pro, because `vercel.json` runs a
+  cron every minute and Hobby allows one a day. `TUESDAY_PLANS` stays unset.
 - Secrets per environment: `BETTER_AUTH_SECRET`, `TUESDAY_SECRET_KEY` and `CRON_SECRET`.
 - Tuesday Cloud settings: `TUESDAY_PLANS=cloud` (set before the deploy that merges the plan work), `TUESDAY_CONTACT_EMAIL`,
   `TUESDAY_CONTACT_FORM`, `TUESDAY_SUPPORT_FORM` and `TUESDAY_SIGNUP_FORM`. After the first deploy with plans on, run `plan:list` and check that

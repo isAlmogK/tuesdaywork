@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronsUpDownIcon, CopyIcon, ExternalLinkIcon, EyeIcon, MoreHorizontalIcon, PlusIcon, Share2Icon, Trash2Icon } from "lucide-react";
+import { ChevronsUpDownIcon, CodeIcon, CopyIcon, ExternalLinkIcon, EyeIcon, MoreHorizontalIcon, PlusIcon, Share2Icon, Trash2Icon } from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { labelStyle } from "@/columns/shared/label-colors";
@@ -17,10 +17,11 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import type { Form } from "@/lib/types";
 import { formSaveLabel } from "./autosave";
 import { type FormTab, useBuilder } from "./builder-context";
-import { copyLink, pageOrigin } from "./copy-link";
+import { copyEmbedCode, copyLink, pageOrigin } from "./copy-link";
 import {
   answersLabel, formUrl, NOTHING_TO_PUBLISH, publishButtonLabel, publishClick, publishDisabled, publishProblems, type PublishState, publishState, publishWarnings,
 } from "./draft";
+import { embedCode } from "./embed";
 
 /**
  * Left: the form picker, whose badge is the form's publish state, and New form. Centre: Edit, Design, Settings. Right: the
@@ -98,6 +99,10 @@ function ShareMenu() {
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         <DropdownMenuItem onSelect={() => void copyLink(url)}><CopyIcon /> Copy link</DropdownMenuItem>
+        {/* A form for members needs a sign-in, which browsers don't send into another site's frame. */}
+        {b.content.access === "public" ? (
+          <DropdownMenuItem onSelect={() => void copyEmbedCode(embedCode(url, b.content.title))}><CodeIcon /> Copy embed code</DropdownMenuItem>
+        ) : null}
         <DropdownMenuItem onSelect={() => window.open(url, "_blank", "noopener")}><ExternalLinkIcon /> Open form</DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuCheckboxItem

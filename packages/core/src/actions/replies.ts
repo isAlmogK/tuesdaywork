@@ -47,20 +47,44 @@ function parseCursor(cursor: string) {
   return { at: m[1]!, id: m[2]! };
 }
 
-/** Each conversation's latest message, of mailboxes still connected, with the label of its latest received message. */
+/**
+ * A column of a conversation's latest received message. Written out: inside a select drizzle leaves a column's table
+ * off, which would point it at r.
+ */
+const ofLatestReceived = <T>(column: "label" | "created_at" | "sent_at", as: string) =>
+  sql<T>`(select r.${sql.raw(column)} from email_messages r where r.account_id = email_messages.account_id
+    and r.mailbox_id = email_messages.mailbox_id and r.thread_key = email_messages.thread_key and r.direction = 'in'
+    order by r.sent_at desc, r.created_at desc, r.id desc limit 1)`.as(as);
+
+/** The Auto view: out of office, automatic replies and mail that isn't about the sale. */
+const AUTO_LABELS = ["out_of_office", "auto_reply", "not_relevant"] as const;
+/** Mail that isn't the person writing: its header said so, or it was read as one of the Auto view's labels. */
+const automatic = (r: Pick<EmailMessageRow, "autoReply" | "label">) => r.autoReply || (AUTO_LABELS as readonly string[]).includes(r.label ?? "");
+/**
+ * The received message a conversation's done goes by: its latest, passing over automatic ones nobody marked. An out of
+ * office that meets a follow-up doesn't bring a done conversation back; a message from the person does.
+ */
+const doneBy = (rows: EmailMessageRow[]) => rows.findLast((r) => r.direction === "in" && (r.handledAt != null || !automatic(r)));
+/** doneBy's handled_at, in SQL. */
+const DONE_AT = sql<Date | null>`(select r.handled_at from email_messages r where r.account_id = email_messages.account_id
+  and r.mailbox_id = email_messages.mailbox_id and r.thread_key = email_messages.thread_key and r.direction = 'in'
+  and (r.handled_at is not null or not (r.auto_reply or coalesce(r.label in (${sql.raw(AUTO_LABELS.map((l) => `'${l}'`).join(", "))}), false)))
+  order by r.sent_at desc, r.created_at desc, r.id desc limit 1)`.as("received_handled_at");
+
+/**
+ * Each conversation's latest message, of mailboxes still connected, with what the views read from its received
+ * messages: the latest one's label, and when it was stored and sent (the summary view), and when the conversation was
+ * marked done (DONE_AT, whoever wrote last).
+ */
 function latestMessages(ctx: ActionContext) {
   return ctx.tx.selectDistinctOn([emailMessages.mailboxId, emailMessages.threadKey], {
     id: emailMessages.id, mailboxId: emailMessages.mailboxId, threadKey: emailMessages.threadKey, boardId: emailMessages.boardId,
     itemId: emailMessages.itemId, direction: emailMessages.direction, autoReply: emailMessages.autoReply, handledAt: emailMessages.handledAt,
     sentAt: emailMessages.sentAt,
-    // Written out: inside a select drizzle leaves a column's table off, which would point it at r.
-    receivedLabel: sql<string | null>`(select r.label from email_messages r where r.account_id = email_messages.account_id
-      and r.mailbox_id = email_messages.mailbox_id and r.thread_key = email_messages.thread_key and r.direction = 'in'
-      order by r.sent_at desc, r.created_at desc, r.id desc limit 1)`.as("received_label"),
-    // Done goes by the latest received message too, whoever wrote last.
-    receivedHandledAt: sql<Date | null>`(select r.handled_at from email_messages r where r.account_id = email_messages.account_id
-      and r.mailbox_id = email_messages.mailbox_id and r.thread_key = email_messages.thread_key and r.direction = 'in'
-      order by r.sent_at desc, r.created_at desc, r.id desc limit 1)`.as("received_handled_at"),
+    receivedLabel: ofLatestReceived<string | null>("label", "received_label"),
+    receivedHandledAt: DONE_AT,
+    receivedStoredAt: ofLatestReceived<Date | null>("created_at", "received_stored_at"),
+    receivedSentAt: ofLatestReceived<Date | null>("sent_at", "received_sent_at"),
     at: sql<string>`to_char(${emailMessages.sentAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`.as("at"),
   }).from(emailMessages)
     .where(and(ctx.own(emailMessages), isNotNull(emailMessages.mailboxId), ne(emailMessages.status, "failed")))
@@ -78,7 +102,7 @@ function toReply(rows: EmailMessageRow[], names: { boardName: string; itemName: 
     boardId: latest.boardId, boardName: names.boardName, itemId: latest.itemId, itemName: latest.itemId ? names.itemName : null,
     from: { address: other.address, name: other.name }, subject: rows[0]!.subject, snippet: received ? replySnippet(received.bodyText) : "",
     lastAt: latest.sentAt.toISOString(), receivedLast: latest.direction === "in", autoReply: received?.autoReply ?? false,
-    done: received?.handledAt != null, count: rows.length,
+    done: doneBy(rows)?.handledAt != null, count: rows.length,
     label: received?.label ?? null, reason: received?.labelReason ?? "", followUpOn: received?.followUpOn ?? null,
   };
 }
@@ -109,20 +133,19 @@ async function loadConversation(ctx: ActionContext, mailboxId: string, threadKey
 
 /** The Not interested view: a no, and a request not to be written to again. */
 const NO_LABELS = ["not_interested", "remove_me"] as const;
-/** The Auto view: out of office, automatic replies and mail that isn't about the sale. */
-const AUTO_LABELS = ["out_of_office", "auto_reply", "not_relevant"] as const;
 
 export const repliesList = defineAction({
   name: "replies.list",
   description: "Email conversations, one row per mailbox and thread, newest first, 50 a page (nextCursor continues). view needs_you (default) " +
     "shows conversations whose latest message was received, isn't an automatic reply, isn't marked done and that the AI labelled engaged " +
-    "(hot, interested, question, not_now, referral, needs_look, or not read yet); all shows every one not marked done, with the mailbox's own last " +
-    "replies too; done shows the ones marked done (replies.markDone); " +
-    "not_interested (with remove_me: asked to be removed) and auto (out_of_office, auto_reply, not_relevant) show conversations whose latest received message has those labels. " +
-    "Filter by mailboxId, boardId and the latest message's time (from, to). itemId is null for a reply kept from someone on no board. needsYou " +
+    "(hot, interested, question, not_now, referral, needs_look, or not read yet); all shows every one somebody replied in that isn't marked done, also when the mailbox wrote last (a conversation nobody " +
+    "answered is on its item, not here); done shows the ones marked done (replies.markDone), which an automatic reply after it doesn't undo; " +
+    "not_interested (with remove_me: asked to be removed) and auto (out_of_office, auto_reply, not_relevant) show conversations whose latest received message has those labels; " +
+    "summary (needs from and to) shows what a replies summary counted for that period: conversations whose latest received message was stored in it, done or not. " +
+    "Filter by mailboxId, boardId and the latest message's time (from, to; under summary they are the period). itemId is null for a reply kept from someone on no board. needsYou " +
     "counts Needs you, whatever the view and filters. Read a conversation with replies.get; change a label with replies.setLabel.",
   input: z.object({
-    view: z.enum(["needs_you", "all", "done", "not_interested", "auto"]).default("needs_you"), mailboxId: Id.optional(), boardId: Id.optional(),
+    view: z.enum(["needs_you", "all", "done", "not_interested", "auto", "summary"]).default("needs_you"), mailboxId: Id.optional(), boardId: Id.optional(),
     from: z.iso.datetime({ offset: true }).optional(), to: z.iso.datetime({ offset: true }).optional(), cursor: z.string().optional(),
   }),
   output: z.object({ replies: z.array(ReplySchema), nextCursor: z.string().nullable(), needsYou: z.number() }),
@@ -131,6 +154,8 @@ export const repliesList = defineAction({
   async run(ctx, input) {
     if (input.mailboxId) await loadMailbox(ctx, input.mailboxId);
     if (input.boardId) await loadBoard(ctx, input.boardId);
+    const summary = input.view === "summary";
+    if (summary && !(input.from && input.to)) throw invalid("view summary needs from and to");
     const before = input.cursor ? parseCursor(input.cursor) : null;
     const latest = latestMessages(ctx);
     // On a live board, and on a live item when it has one.
@@ -138,8 +163,15 @@ export const repliesList = defineAction({
     const needsYou = and(eq(latest.direction, "in"), eq(latest.autoReply, false), isNull(latest.handledAt),
       or(isNull(latest.receivedLabel), inArray(latest.receivedLabel, [...ENGAGED_LABELS])));
     const views = {
-      needs_you: needsYou, all: isNull(latest.receivedHandledAt), done: isNotNull(latest.receivedHandledAt),
+      // All is replies: a conversation nobody answered isn't one (and can't be marked done), so it stays on its item.
+      needs_you: needsYou, all: and(isNotNull(latest.receivedSentAt), isNull(latest.receivedHandledAt)), done: isNotNull(latest.receivedHandledAt),
       not_interested: inArray(latest.receivedLabel, [...NO_LABELS]), auto: inArray(latest.receivedLabel, [...AUTO_LABELS]),
+      // The replies summary's own rule (writeReplySummary): stored in the period, and labelled or sent in it, so a
+      // history pull's old mail stays out.
+      summary: and(
+        sql`${latest.receivedStoredAt} > ${input.from ?? null}::timestamptz`, sql`${latest.receivedStoredAt} <= ${input.to ?? null}::timestamptz`,
+        or(isNotNull(latest.receivedLabel), sql`${latest.receivedSentAt} > ${input.from ?? null}::timestamptz`),
+      ),
     };
     const conversations = () => ctx.tx.select({
       id: latest.id, mailboxId: latest.mailboxId, threadKey: latest.threadKey, at: latest.at, boardName: boards.name, itemName: items.name,
@@ -150,7 +182,7 @@ export const repliesList = defineAction({
     const page = await conversations().where(and(
       live, views[input.view],
       input.mailboxId ? eq(latest.mailboxId, input.mailboxId) : undefined, input.boardId ? eq(latest.boardId, input.boardId) : undefined,
-      input.from ? gte(latest.sentAt, new Date(input.from)) : undefined, input.to ? lte(latest.sentAt, new Date(input.to)) : undefined,
+      input.from && !summary ? gte(latest.sentAt, new Date(input.from)) : undefined, input.to && !summary ? lte(latest.sentAt, new Date(input.to)) : undefined,
       before ? sql`(${latest.sentAt}, ${latest.id}) < (${before.at}::timestamptz, ${before.id}::uuid)` : undefined,
     )).orderBy(desc(latest.sentAt), desc(latest.id)).limit(REPLIES_PAGE + 1);
 
@@ -202,8 +234,8 @@ export const repliesGet = defineAction({
 
 export const repliesMarkDone = defineAction({
   name: "replies.markDone",
-  description: "Mark an email conversation done (done: true), so it leaves Needs you, or not done (done: false). A new message from the person " +
-    "brings it back.",
+  description: "Mark an email conversation done (done: true), so it leaves Needs you and All, or not done (done: false). A new message from the person " +
+    "brings it back; an automatic reply (out of office, auto reply, not relevant) doesn't.",
   input: ConversationKey.extend({ done: z.boolean() }),
   output: z.object({ done: z.boolean() }),
   kind: "write",
@@ -212,9 +244,14 @@ export const repliesMarkDone = defineAction({
     const { rows } = await loadConversation(ctx, input.mailboxId, input.threadKey);
     const received = rows.findLast((r) => r.direction === "in");
     if (!received) throw invalid("Nobody has replied in this conversation yet.");
-    await ctx.tx.update(emailMessages)
-      .set(input.done ? { handledAt: new Date(), handledBy: ctx.actor.userId } : { handledAt: null, handledBy: null })
-      .where(and(ctx.own(emailMessages), eq(emailMessages.id, received.id)));
+    // Done marks the latest received message. Not done clears every received one: the marked message can be an
+    // earlier one, with automatic replies after it.
+    const ids = input.done ? [received.id] : rows.filter((r) => r.direction === "in" && r.handledAt != null).map((r) => r.id);
+    if (ids.length > 0) {
+      await ctx.tx.update(emailMessages)
+        .set(input.done ? { handledAt: new Date(), handledBy: ctx.actor.userId } : { handledAt: null, handledBy: null })
+        .where(and(ctx.own(emailMessages), inArray(emailMessages.id, ids)));
+    }
     return { done: input.done };
   },
 });

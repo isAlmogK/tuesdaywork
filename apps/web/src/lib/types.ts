@@ -23,6 +23,9 @@ export type StatusSummary = NonNullable<BoardSummary["status"]>;
 export type DocDetail = ActionOutput<"docs.get">;
 export type DocSummary = ActionOutput<"docs.list">["docs"][number];
 export type Place = ActionOutput<"locations.search">["results"][number];
+export type GoalProgress = ActionOutput<"goals.progress">["goals"][number];
+/** A goal on another board that counts this one (goals.forBoard). */
+export type BoardGoal = ActionOutput<"goals.forBoard">["goals"][number];
 export type ImportPreview = ActionOutput<"import.start">;
 export type ImportStatus = ActionOutput<"import.step">;
 

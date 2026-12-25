@@ -10,6 +10,7 @@ import { uploadFormFile } from "@/files/upload";
 import { accentVars } from "./accent";
 import { FormFields } from "./form-fields";
 import { Honeypot } from "./honeypot";
+import { isFramed, leaveForm } from "./embed";
 import { clientErrors, fieldName, inputFor, parseSubmission } from "./render";
 import { Turnstile } from "./turnstile";
 
@@ -48,7 +49,7 @@ export function PublicFormView({ form, started, turnstileSiteKey, preview = null
   useEffect(() => {
     if (state.kind !== "sent" || !state.redirect || preview) return;
     const { url, seconds } = state.redirect;
-    const t = setTimeout(() => window.location.assign(url), seconds * 1000);
+    const t = setTimeout(() => leaveForm(url, window), seconds * 1000);
     return () => clearTimeout(t);
   }, [state, preview]);
 
@@ -85,7 +86,8 @@ export function PublicFormView({ form, started, turnstileSiteKey, preview = null
       return setState({ kind: "filling", errors: reply.details?.fields ?? {}, message: reply.message, sending: false });
     }
     const after = sentText ? { ...reply.data.afterSubmit, text: sentText } : reply.data.afterSubmit;
-    if (after.redirectUrl && !after.redirectDelaySeconds) return window.location.assign(after.redirectUrl);
+    // On its own page the browser is already leaving, so the message never flashes up first.
+    if (after.redirectUrl && !after.redirectDelaySeconds && !isFramed(window)) return leaveForm(after.redirectUrl, window);
     setState(sentState(after));
   }
 
@@ -100,7 +102,7 @@ export function PublicFormView({ form, started, turnstileSiteKey, preview = null
           preview ? (
             <p className="text-xs text-muted-foreground">Then people go to {state.redirect.url}</p>
           ) : (
-            <a href={state.redirect.url} className="text-sm underline underline-offset-4">Continue</a>
+            <a href={state.redirect.url} target="_top" className="text-sm underline underline-offset-4">Continue</a>
           )
         ) : null}
         {preview ? <Button type="button" size="sm" variant="outline" onClick={() => setState(FILLING)}>Fill it in again</Button> : null}

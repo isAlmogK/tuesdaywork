@@ -1,6 +1,6 @@
 "use client";
 
-import { FilePlusIcon, FolderPlusIcon, LayoutGridIcon, MoreHorizontalIcon, Trash2Icon } from "lucide-react";
+import { FilePlusIcon, FolderPlusIcon, LayoutGridIcon, MoreHorizontalIcon, TargetIcon, Trash2Icon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -53,8 +53,8 @@ export function WorkspaceView({ initial, overview, members, deleteTarget }: {
     router.refresh();
   }
 
-  async function newBoard() {
-    const res = await uiCall("boards.create", { workspaceId: workspace.id, name: "New board" });
+  async function newBoard(template?: "goals") {
+    const res = await uiCall("boards.create", { workspaceId: workspace.id, name: template ? "Goals" : "New board", ...(template ? { template } : {}) });
     if (!res.ok) return void toast.error(res.message);
     router.push(`/boards/${res.data.id}`);
     router.refresh();
@@ -96,6 +96,10 @@ export function WorkspaceView({ initial, overview, members, deleteTarget }: {
           <Button size="sm" onClick={() => void newBoard()}>
             <LayoutGridIcon />
             New board
+          </Button>
+          <Button size="sm" variant="outline" onClick={() => void newBoard("goals")}>
+            <TargetIcon />
+            New goals
           </Button>
           <Button size="sm" variant="outline" onClick={() => void newDoc()}>
             <FilePlusIcon />

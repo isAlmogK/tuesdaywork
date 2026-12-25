@@ -17,23 +17,30 @@ import { SortMenu } from "./sort-menu";
 /**
  * New item (the board's one primary button), then the view controls as text buttons; shortcuts (the table's) at the
  * end. `viewControls` take the place of Hide and Group by in views they don't apply to (the Calendar's Date column,
- * the Timeline's column and Group by).
+ * the Timeline's column and Group by). `newItemLabel` names the primary button ("New goal" on Goals). `searchOnly`
+ * leaves Search as the one view control (Goals: cards have no rows to filter, sort or hide columns of).
  */
-export function BoardToolbar({ onNewItem, canAddItem, shortcuts, viewControls }: { onNewItem(): void; canAddItem: boolean; shortcuts?: Shortcut[]; viewControls?: ReactNode }) {
+export function BoardToolbar({ onNewItem, canAddItem, shortcuts, viewControls, newItemLabel = "New item", searchOnly = false }: {
+  onNewItem(): void; canAddItem: boolean; shortcuts?: Shortcut[]; viewControls?: ReactNode; newItemLabel?: string; searchOnly?: boolean;
+}) {
   const { view, setView } = useView();
   return (
     <div role="toolbar" aria-label="View controls" className="flex h-11 shrink-0 items-center gap-1 overflow-x-auto border-b px-4 md:px-8">
       <Button size="sm" className="mr-2" disabled={!canAddItem} onClick={onNewItem}>
-        <PlusIcon /> New item
+        <PlusIcon /> {newItemLabel}
       </Button>
       <SearchBox />
-      <PersonFilter />
-      <FilterMenu />
-      <SortMenu />
-      {viewControls ?? (
+      {searchOnly ? null : (
         <>
-          <HideColumnsMenu />
-          <GroupByMenu />
+          <PersonFilter />
+          <FilterMenu />
+          <SortMenu />
+          {viewControls ?? (
+            <>
+              <HideColumnsMenu />
+              <GroupByMenu />
+            </>
+          )}
         </>
       )}
       <div className="ml-auto flex shrink-0 items-center gap-1">

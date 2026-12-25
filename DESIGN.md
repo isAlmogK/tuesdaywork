@@ -39,6 +39,10 @@ borders, no decoration.
 
 - **Allowed, because it carries data:** status fills, soft priority tints, label pills, group bars and group titles,
   summary bars, the filled part of a Timeline cell in its group's colour (red when overdue), overdue dates in red, workspace, board and folder icons in their colour.
+- **Goal progress:** a goal's bar, a target's bar, the dots on the Goals view's status chips and the board header's goal chip take the goal's status colour
+  as a solid: achieved green, on track blue, behind orange, overdue red, dropped gray. With no status a card's bar is
+  the page's ink (`foreground`, so a goal without a due date still reads as a figure, and never as "on track"); a
+  target's bar, a Goal cell's bar and the header chip are `muted-foreground`.
 - **Also data:** a person's avatar tint, one of blue, purple, teal, indigo, pink, sky, violet or cyan from their id
   (`personColor`); never green, orange, red or gray.
 - **Allowed once per screen:** the primary button (New item on a board).
@@ -213,6 +217,48 @@ borders, no decoration.
   the add row and the summary row. The add row is a full table row (hairline under it, the placeholder where item
   names start, the active-cell ring while typing, no boxed input). An empty group ends with its add row: no summary.
 - Kanban lanes end with the same "+ Add item" line under their cards (no box until hover or focus).
+- **The Goals view** (the only view of a goals board's items: a goals board has no Table or Kanban tab and no Add
+  view, and no tab row while Goals is its only tab). The header keeps New group; Automate shows only when the board
+  already has rules. The toolbar is the primary "New goal" and Search: no Person, Filter, Sort, Hide or Group by. The
+  page is one scrolling column with 16px padding:
+  - Status chips (the My Work chip, 28px high): "All 3", then one per status that has goals (achieved, on track,
+    behind, overdue, dropped) with an 8px dot in the status colour and the count in muted text, then "No due date",
+    "No status" and "Not set up" with a hollow dot. A chip filters the cards; "All" clears it; the choice isn't saved.
+    On a phone the chips are one line that scrolls sideways.
+  - Goal cards in a grid: one column below 768px, two from 768px, three from 1280px, 12px gaps. With more than one
+    group, each group's title sits above its cards in the group colour, followed by the group menu (a ghost icon
+    button) and a ghost "New goal" that adds to that group; double-click the title to rename it. An empty group reads
+    "No goals in this group yet." in muted text.
+  - A card is bordered (8px radius, card fill, no shadow, 16px padding) and **always 232px high, whatever it knows**. What
+    is missing is a small button in its own place, never another line. From the top: the name in `text-base` medium
+    (at most two lines) with the status pill beside it; the number in `text-2xl` semibold with what it is out of in muted
+    `text-sm` ("$18,000 of $100,000"; words such as "Done" are `text-base` medium), and a ghost pencil ("Edit goal"); a
+    6px bar on a `muted` track with a 2px ink notch where the goal should be today; the pace in muted `text-xs` ("64%,
+    should be 60% by now"); then one line for where the number comes from (a link to the board, with an arrow) or
+    "Next: " and the first target not done.
+  - Last, under a hairline: the owner (avatar and name, stacked avatars for several) or a ghost "+ Owner", and the due
+    date in muted `text-xs` (red when overdue) or a ghost "+ Due date".
+  - A click anywhere on a card opens the goal in the item panel. A goal measured by targets lists them there, in place
+    of Subitems: the name, its number on the right, a 6px bar, where it comes from with its own pencil ("Edit target"),
+    and "+ Add a target" last. A target with nothing saved reads "Set up this target".
+  - A goal that is not set up is the same height with a dashed border: a gray "Not set up" pill, "Say how it's
+    measured", "Finish setup" (outline) and an empty bar. When what a goal reads is gone, "Reconnect" sits there instead.
+- **The goal chip** in a board's header, after the board's name, on a board that goals on other boards count: an
+  outline chip (24px high, 4px radius) with a 16px ring in the goal's status colour, the goal's name and its percent in
+  muted text ("Done" when achieved). It opens the goal. Below 640px the name is left out. Several goals: a target icon,
+  "3 goals" and a chevron, which opens a list of the same rows with each goal's board under its name.
+- **The goal dialog** makes a goal ("New goal") and edits one ("Edit goal", "Edit target"). It is 672px wide: from
+  640px the form on the left and a 240px "Preview" of the card on the right (name, number, bar, source, owner and due
+  date, live as you type); below 640px one column without the preview. The form: Name; "How is it measured?" as a
+  radio list of bordered rows (Items done on a board, Items that match on a board, Total of a number column, One item
+  is done, Its own targets, Its own steps, A number you update), the chosen row outlined in the primary colour and
+  open with a one-line hint and its own fields; then Due date (an outline button that opens a calendar) and Owner side
+  by side; "More" holds the status by hand. A counted or summed row has "Count" as two choices, "Everything so far"
+  and "New from today", and a muted line under the target with the live number. A ghost "Only one group" under the
+  board shows the group list. Buttons: Cancel and "Create goal" or "Save"; an existing goal also has a ghost
+  "Disconnect".
+- **A Goal cell's popover** in a table is the same form without the name, due date, owner and preview ("Connect" or
+  "Save").
 - A column header's menu: Rename, Settings, Hide column, then (Status columns only) Convert to Priority (Lucide Flag,
   behind a plain confirm: "Its labels and values stay…"), Move left / right, the sort items, and Delete column
   (destructive) last. Add column opens three groups with an icon and a hint on each type, and a search field.
@@ -251,13 +297,20 @@ borders, no decoration.
 - The Inbox uses the full width of the page, like a board. Both its tabs put their views on one full-width tabs line,
   with the shortcuts button at its right end; narrow, the views scroll sideways, never the page. Notifications has All
   and Unread, then a row with the team filter, Mark all read and Clear all read. Replies has Needs you, All, Done, Not
-  interested and Auto, then a row with the team, mailbox and board filters, each only when there is a choice.
+  interested and Auto, then a row with the team, mailbox and board filters, each only when there is a choice. A replies
+  summary opens its own view of Replies: one header line ("Replies summary: {board}" in `text-sm` medium, the period in
+  muted `text-sm`, and an outline **Close summary** at the right) takes the place of the views line and the filters,
+  and a row marked done shows a 14px check and "Done" in muted `text-xs` before its label. Empty: "No replies in this
+  summary."
 - Dragging a column header shows a 2px focus-colour bar on the edge where it will land; the dragged header dims.
 - My Work shows one column header, which sticks under the tabs line; sections have no header of their own. Rows in a
   section run by date, then priority, then name. The team chip shows only on another team's rows. On a top-level
   item's row the board name is a button ("Move to another board" in its tooltip) that opens the Move to another board
   dialog; a subitem's stays text. The tab is in the
   address (`?tab=`).
+- When My Work is narrow (below 896px of its own width) a task is one 44px line: the done circle, the name, then a 14px
+  priority flag in the priority's accent colour, the date and a soft status pill (at most 112px); no priority, no flag. The
+  board's name joins from 576px. Snooze is in the item panel's header, not on the row.
 - My Work's header is one calm line: My Work, "N due today", then Plan my day or Shut down (ghost) and + New task (the
   one primary button). The tabs line holds the view controls on the right: the team filter (only in 2+ teams), View
   (My Work tab only: a ghost "View: Date" button, icon-only below 1280px, opening a menu with Group by and Show
@@ -410,15 +463,16 @@ app's tokens, type and ban list, with these additions.
 - Narrow screens: below 768px (`md`) the sidebar becomes a left sheet opened from a top bar with the page title. Pages
   keep a 16px side gutter, and My Work rows switch to two lines when the list is narrower than 64rem.
 - The Table view is a list below 768px (`board/list/board-list.tsx`, chosen by `usePhone`; the table is also hidden by
-  CSS on the other side of 768px, so a phone never paints it). The toolbar is unchanged. Rows run in 16px gutters under
+  CSS on the other side of 768px, so a phone never paints it). The toolbar is unchanged; below 640px the board header's New group button moves into the board menu, so the
+  board's name keeps its room. Rows run in 16px gutters under
   a group header, and nothing selects, drags or edits a cell in place:
   - Group header: 48px. An `h2` wraps a 44px collapse button holding the chevron, the group name in its colour
     (`text-sm`, semibold, truncated) and a muted `text-xs` count ("3 items"). Collapse is shared with the table.
-  - Item row: 64px, one button that opens the item panel, with the group bar down its left edge. Line one is the name
-    (`text-sm`, one line, truncated). Line two holds, in order, the status pill and the date (both `text-xs`; a date
-    past due stays red), up to three avatars, then at the right the subitem count (Lucide ListTree) and the update count
-    (MessageCircle) in muted `text-xs`. A field with no value is left out. Only the board's first status, date and
-    people columns show; subitems are never expanded and are edited in the panel.
+  - Item row: 44px and one line, one button that opens the item panel, with the group bar down its left edge: the name
+    (`text-sm`, truncated, takes the room that's left), then at the right the date and the status pill (both `text-xs`;
+    a date past due stays red; a Timeline shows as short text such as "Dec 8 – 12"; the pill is at most 112px wide). A
+    field with no value is left out. Only the board's first status and date columns show; people, the subitem count and
+    the update count are in the item panel, and subitems are never expanded.
   - Add row: 44px, "+ Add item" under each group, with the group bar. New item in the toolbar creates the item and opens
     its panel. There is no selection, bulk bar, row menu or drag. Crossing 768px swaps the table and the list and loses
     the scroll position; the open item stays open.
@@ -444,6 +498,10 @@ app's tokens, type and ban list, with these additions.
   outlines) with one accent from `label-colors.ts` (blue for an unread dot or a group bar, green for done). They
   play once on mount, under a second, with transform and opacity only, and show their end state under reduced
   motion. No gradients, no emoji, no shadows; the picture is `aria-hidden`.
+- **Exports.** A board's menu has Export to CSV (Lucide Download) after Copy link. A doc's header has a ghost "Export" with
+  Markdown (.md) and PDF; PDF opens the doc's print page (always light, title and text only) and the browser's print
+  dialog. Settings → Team has "Export everything" above Delete this team: a muted paragraph, the checkbox "Include
+  uploaded files" with their count and size, and an outline button.
 - First run: My Work for a team with no workspaces and no items anywhere (`my-work/first-run.tsx`) replaces "Nothing
   due." (and Today's add row). The heading is "Start your first board" (`h2`, `text-xl` semibold) over the muted
   line "Pick a way in. You can do the others later.". Then one 8px-radius bordered list with hairlines between rows, no

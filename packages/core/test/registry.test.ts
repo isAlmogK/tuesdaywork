@@ -3,7 +3,7 @@ import * as core from "../src/index.ts";
 
 const EXPECTED = [
   "workspaces.create", "workspaces.list", "workspaces.update", "workspaces.delete", "workspaces.get", "workspaces.overview",
-  "boards.create", "boards.list", "boards.get", "boards.update", "boards.delete",
+  "boards.create", "boards.list", "boards.get", "boards.update", "boards.delete", "boards.export",
   "groups.create", "groups.update", "groups.delete",
   "columns.create", "columns.update", "columns.convertToPriority", "columns.delete",
   "items.create", "items.get", "items.list", "items.search", "items.update", "items.bulkUpdate", "items.bulkMove", "items.bulkDelete", "items.move", "items.moveToBoard", "items.delete",
@@ -27,6 +27,8 @@ const EXPECTED = [
   "mailboxes.list", "mailboxes.connect", "mailboxes.update", "mailboxes.disconnect", "mailboxes.setBoardDefault", "mailboxes.readWarmupTag",
   "lookupSources.list", "lookupSources.connect", "lookupSources.update", "lookupSources.disconnect", "lookupSources.test",
   "emails.list", "emails.send", "emails.retry",
+  "goals.progress", "goals.preview", "goals.forBoard",
+  "export.manifest", "export.records",
 ];
 
 test("the registry has every v1 foundation action", () => {

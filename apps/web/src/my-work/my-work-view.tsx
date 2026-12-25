@@ -8,7 +8,7 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type CSSPr
 import { toast } from "sonner";
 import { movedMessage, moveTitle, otherBoards } from "@/board/move-to-board";
 import { SELECT_CLASS } from "@/board/toolbar/toolbar-button";
-import { openItem, setBoardUrl } from "@/board/url-actions";
+import { closeItem, openItem, setBoardUrl } from "@/board/url-actions";
 import { browserStorage } from "@/board/view/storage";
 import type { CellContext } from "@/columns/types";
 import { ClearArt, MyWorkArt } from "@/components/empty-art";
@@ -40,6 +40,7 @@ import { MyWorkRow } from "./my-work-row";
 import { MyWorkColumns, MyWorkSection } from "./my-work-section";
 import { PlanDialog } from "./plan-dialog";
 import { NewTaskDialog, type NewTaskInitial } from "./new-task-dialog";
+import { SnoozeMenu } from "./snooze-menu";
 import { ShutdownDialog } from "./shutdown-dialog";
 import { StandupBanner } from "./standup-banner";
 import { StandupTab } from "./standup-tab";
@@ -69,6 +70,7 @@ const cellContext = (members: Member[]): CellContext => ({
   // My Work rows show only status, date and priority cells; the item sheet has its own board context.
   files: {}, uploadFiles: async () => {}, removeFile: async () => {},
   docs: {}, rememberDoc: () => {}, createDoc: async () => null,
+  goals: new Map(), saveValue: async () => null,
 });
 const NO_MEMBERS = cellContext([]);
 
@@ -126,6 +128,9 @@ export function MyWorkView({ initial, failed, locked = [], membersByTeam, active
     const i = api.byId.get(itemId);
     return i && { boardId: i.boardId, teamId: i.teamId, teamName: i.teamName };
   }, [api.byId]);
+  // On a phone a row is one line, so Snooze is in the item's panel; the item then leaves the list, and the panel closes.
+  const panelActions = (itemId: string) => (api.byId.has(itemId)
+    ? <SnoozeMenu onSnooze={(p) => void api.snooze(itemId, p).then(closeItem)} /> : null);
   const searchParams = useSearchParams();
   const [tab, setTab] = useState(() => tabFrom(searchParams.get("tab")));
   const [groupBy, setGroupBy] = useState<GroupBy>("date");
@@ -347,7 +352,7 @@ export function MyWorkView({ initial, failed, locked = [], membersByTeam, active
     <div className="relative h-full overflow-y-auto">
       {/* A new time zone moves events between days, too. */}
       <TimeZoneSync teamIds={unsetZones} onSaved={onZoneSaved} />
-      <ItemSheet itemFor={itemFor} activeTeamId={activeTeamId} membersByTeam={membersByTeam} me={work.userId} onChanged={onReload} />
+      <ItemSheet itemFor={itemFor} activeTeamId={activeTeamId} membersByTeam={membersByTeam} me={work.userId} onChanged={onReload} actions={panelActions} />
       <MoveToBoardDialog open={moving?.open === true} onOpenChange={(open) => setMoving((m) => m && { ...m, open })}
         title={moveItem ? moveTitle([moveItem.name]) : ""} boards={moveBoards} onMove={moveToBoard} />
       {/* The @container lets rows switch between table and two-line layouts by the width they really have. */}

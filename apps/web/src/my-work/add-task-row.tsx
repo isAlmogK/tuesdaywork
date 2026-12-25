@@ -81,8 +81,9 @@ export function AddTaskRow({ sectionKey, sectionLabel, defaults, boards, default
   }
 
   const refocus = () => input.current?.focus();
+  const chips = typed || dateOpen ? "contents" : "hidden @2xl:contents";
   return (
-    // Narrow, the chips wrap onto a line under the name.
+    // Narrow, one line until there are words; then the chips wrap onto a line under them.
     <form className="flex min-h-10 flex-wrap items-center gap-x-2 gap-y-1 border-b border-grid-line py-1 pl-4 pr-2 pointer-coarse:min-h-11 @2xl:py-0"
       onSubmit={(e) => { e.preventDefault(); void submit(); }}>
       <div className="flex min-w-0 flex-1 basis-full items-center gap-2 @2xl:basis-auto">
@@ -100,28 +101,32 @@ export function AddTaskRow({ sectionKey, sectionLabel, defaults, boards, default
           }} />
       </div>
       {fixed ? null : (
-        <BoardPicker compact filled label={`Board for new tasks in ${sectionLabel}`} boards={boards} value={board.id} disabled={busy}
-          onChange={(id) => { setChosenBoard(id); setStatus(null); setPriority(null); refocus(); }} />
+        <span className={chips}>
+          <BoardPicker compact filled label={`Board for new tasks in ${sectionLabel}`} boards={boards} value={board.id} disabled={busy}
+            onChange={(id) => { setChosenBoard(id); setStatus(null); setPriority(null); refocus(); }} />
+        </span>
       )}
       {typed && statusCol ? (
         <LabelChip column={statusCol} value={statusValue} placeholder="Status" disabled={busy}
           onChange={(next) => { setStatus({ columnId: statusCol.id, value: next }); refocus(); }} />
       ) : null}
-      <Popover open={dateOpen} onOpenChange={setDateOpen}>
-        <PopoverTrigger asChild>
-          <button type="button" aria-label={`Date: ${date ? chipDate(date, today) : "none"}`} disabled={busy} className={cn(chipClass(date !== null), "shrink-0")}>
-            <CalendarIcon aria-hidden className="size-3" />{date ? chipDate(date, today) : "No date"}
-          </button>
-        </PopoverTrigger>
-        <PopoverContent align="end" className="w-auto p-3">
-          <Calendar mode="single" selected={date ? fromIso(date) : undefined} defaultMonth={date ? fromIso(date) : undefined}
-            onSelect={(_next, day) => { setPicked(toIsoDay(day)); setDateOpen(false); refocus(); }}
-            classNames={{ selected: "[&>button]:bg-primary [&>button]:text-primary-foreground [&>button]:hover:bg-primary" }} />
-          <div className="mt-2 flex justify-start">
-            <Button type="button" size="xs" variant="ghost" onClick={() => { setPicked(null); setDateOpen(false); refocus(); }}>Clear</Button>
-          </div>
-        </PopoverContent>
-      </Popover>
+      <span className={chips}>
+        <Popover open={dateOpen} onOpenChange={setDateOpen}>
+          <PopoverTrigger asChild>
+            <button type="button" aria-label={`Date: ${date ? chipDate(date, today) : "none"}`} disabled={busy} className={cn(chipClass(date !== null), "shrink-0")}>
+              <CalendarIcon aria-hidden className="size-3" />{date ? chipDate(date, today) : "No date"}
+            </button>
+          </PopoverTrigger>
+          <PopoverContent align="end" className="w-auto p-3">
+            <Calendar mode="single" selected={date ? fromIso(date) : undefined} defaultMonth={date ? fromIso(date) : undefined}
+              onSelect={(_next, day) => { setPicked(toIsoDay(day)); setDateOpen(false); refocus(); }}
+              classNames={{ selected: "[&>button]:bg-primary [&>button]:text-primary-foreground [&>button]:hover:bg-primary" }} />
+            <div className="mt-2 flex justify-start">
+              <Button type="button" size="xs" variant="ghost" onClick={() => { setPicked(null); setDateOpen(false); refocus(); }}>Clear</Button>
+            </div>
+          </PopoverContent>
+        </Popover>
+      </span>
       {typed && prioCol ? (
         <LabelChip column={prioCol} value={priorityValue} placeholder="Priority" disabled={busy}
           onChange={(next) => { setPriority({ columnId: prioCol.id, value: next }); refocus(); }} />

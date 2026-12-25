@@ -1,6 +1,6 @@
 "use client";
 
-import { FilePlusIcon, FolderPlusIcon, LayoutGridIcon } from "lucide-react";
+import { FilePlusIcon, FolderPlusIcon, LayoutGridIcon, TargetIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -46,8 +46,8 @@ export function FolderView({ initial }: { initial: FolderContents }) {
     router.refresh();
   }
 
-  async function newBoard() {
-    const res = await uiCall("boards.create", { workspaceId: folder.workspaceId, name: "New board", folderId: folder.id });
+  async function newBoard(template?: "goals") {
+    const res = await uiCall("boards.create", { workspaceId: folder.workspaceId, name: template ? "Goals" : "New board", folderId: folder.id, ...(template ? { template } : {}) });
     if (!res.ok) return void toast.error(res.message);
     router.push(`/boards/${res.data.id}`);
     router.refresh();
@@ -108,6 +108,10 @@ export function FolderView({ initial }: { initial: FolderContents }) {
           <Button size="sm" variant="outline" onClick={() => void newBoard()}>
             <LayoutGridIcon />
             New board
+          </Button>
+          <Button size="sm" variant="outline" onClick={() => void newBoard("goals")}>
+            <TargetIcon />
+            New goals
           </Button>
           <Button size="sm" variant="outline" disabled={!canNest} title={canNest ? undefined : `Folders nest at most ${MAX_DEPTH} levels deep`} onClick={() => setAdding(true)}>
             <FolderPlusIcon />

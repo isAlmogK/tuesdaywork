@@ -79,6 +79,18 @@ test("text: contains (any case) and is empty; links match their text or URL", ()
   expect(match({}, { columnId: "t", op: "empty" })).toBe(true);
 });
 
+test("goal: is empty and is not empty, on whether a goal is set", () => {
+  const goal = makeColumn({ id: "g", type: "goal" });
+  const where = (values: Record<string, unknown>, rule: FilterRule) => matchesRule(makeItem({ values }), rule, { ...ctx, columns: [goal] });
+  const set = { g: { measure: { kind: "manual", current: 3 }, target: 10 } };
+  expect(operatorsFor("goal")).toEqual(["empty", "not_empty"]);
+  expect(needsValue("not_empty")).toBe(false);
+  expect(where({}, { columnId: "g", op: "empty" })).toBe(true);
+  expect(where(set, { columnId: "g", op: "empty" })).toBe(false);
+  expect(where(set, { columnId: "g", op: "not_empty" })).toBe(true);
+  expect(where({}, { columnId: "g", op: "not_empty" })).toBe(false);
+});
+
 test("location: contains matches the address, and is empty", () => {
   const venue = makeColumn({ id: "loc", type: "location" });
   const where = (values: Record<string, unknown>, rule: FilterRule) => matchesRule(makeItem({ values }), rule, { ...ctx, columns: [venue] });

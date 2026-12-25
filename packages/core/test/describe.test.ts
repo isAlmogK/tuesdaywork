@@ -37,7 +37,7 @@ test("UI-only actions (tokens.*, connections.*, settings.*) are hidden from agen
   const uiOnly: string[] = Object.values(actions).filter((a) => "uiOnly" in a && a.uiOnly).map((a) => a.name).sort();
   expect(uiOnly).toEqual([
     "automations.createSenderItem", "calendar.connect", "calendar.disconnect", "calendarSync.enable", "connections.disconnect",
-    "connections.list", "files.create", "import.upload", "lookupSources.connect", "lookupSources.disconnect", "lookupSources.list",
+    "connections.list", "export.manifest", "export.records", "files.create", "import.upload", "lookupSources.connect", "lookupSources.disconnect", "lookupSources.list",
     "lookupSources.test", "lookupSources.update", "mailboxes.connect", "mailboxes.disconnect", "mailboxes.setBoardDefault",
     "mailboxes.update", "settings.getAi", "settings.setAiKey", "tokens.create", "tokens.list", "tokens.remove", "tokens.revoke",
   ]);

@@ -1,7 +1,7 @@
 import { isDay } from "./check.ts";
 
 export const MAX_STATUS_LABELS = 10;
-export interface GuessedColumn { type: "date" | "numbers" | "people" | "email" | "link" | "status" | "priority" | "long_text" | "text"; labels: string[] }
+export interface GuessedColumn { type: "date" | "timeline" | "numbers" | "people" | "email" | "link" | "status" | "priority" | "long_text" | "text"; labels: string[] }
 
 const NUMBER = /^-?(\d{1,3}(,\d{3})+|\d+)(\.\d+)?$/;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -18,8 +18,14 @@ const PRIORITY_TITLE = /^\s*priority\s*$/i;
 // Fewer values than this can't show a repeating set of labels (a 2-row sheet with the same text twice isn't a status).
 const MIN_STATUS_VALUES = 3;
 
+/** "2026-12-01 to 2026-12-05", as a board's own CSV export writes a timeline, or null. */
+export function dayRange(text: string): { from: string; to: string } | null {
+  const [from, to, more] = text.trim().split(" to ");
+  return from && to && more === undefined && isDay(from) && isDay(to) && from <= to ? { from, to } : null;
+}
+
 /**
- * A column's type from its title and cell texts (empty cells ignored): all dates or numbers; emails (one or more per
+ * A column's type from its title and cell texts (empty cells ignored): all dates, "day to day" timelines or numbers; emails (one or more per
  * cell) under a person title such as "Owner" become People; else all emails or links; else up to 10
  * different short values that repeat (in 3 or more cells) become a status with those labels; else long or multi-line
  * text, else text. Numbers with a leading zero or over 15 digits stay text. A status titled "Priority" is a priority.
@@ -28,6 +34,7 @@ export function guessColumn(values: readonly string[], title = ""): GuessedColum
   const filled = values.map((v) => v.trim()).filter((v) => v !== "");
   if (filled.length === 0) return { type: "text", labels: [] };
   if (filled.every(isDay)) return { type: "date", labels: [] };
+  if (filled.every((v) => dayRange(v) !== null)) return { type: "timeline", labels: [] };
   if (filled.every(isNumber)) return { type: "numbers", labels: [] };
   if (PERSON_TITLE.test(title) && filled.every(isEmailList)) return { type: "people", labels: [] };
   if (filled.every((v) => EMAIL.test(v))) return { type: "email", labels: [] };

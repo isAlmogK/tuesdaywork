@@ -20,6 +20,7 @@ import { meetingMinutes } from "../calendar/map.ts";
 import { ColumnSchema, loadBoard, toColumn } from "./boards.ts";
 import { loadMyEvents } from "./calendar.ts";
 import { checkDocIds } from "./docs.ts";
+import { checkGoalRefs } from "./goals.ts";
 import { loadGroup } from "./groups.ts";
 import { ItemSchema, itemsCreate, loadItem } from "./items.ts";
 import { listMembers } from "./members.ts";
@@ -386,6 +387,7 @@ async function explicitValues(ctx: ActionContext, boardId: string, values: Recor
   if (stray) throw invalid(`${stray.title} is not an item column on this board`);
   const cleaned = validateValues(rows, values, members);
   await checkDocIds(ctx, rows, cleaned);
+  await checkGoalRefs(ctx, rows, cleaned);
   return cleaned;
 }
 

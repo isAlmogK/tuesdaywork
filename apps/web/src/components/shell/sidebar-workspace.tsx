@@ -4,7 +4,7 @@ import { DragDropProvider, PointerSensor, useDraggable, useDroppable } from "@dn
 import type { DragMoveEvent } from "@dnd-kit/react";
 import {
   ArrowDownIcon, ArrowUpIcon, CheckIcon, ChevronDownIcon, ChevronRightIcon, FilePlusIcon, FileTextIcon, FileUpIcon, FolderPlusIcon, PaletteIcon, PencilIcon, PlusIcon,
-  Trash2Icon,
+  TargetIcon, Trash2Icon,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -85,7 +85,8 @@ export function SidebarWorkspaceSection({ workspace, pathname, hiddenBoardIds, d
   const setOpen = (next: boolean) => { if (next !== open) onOpenChange(next); };
   const deleteWorkspace = useDeleteWorkspace(uiCall);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
-  const [adding, setAdding] = useState(false);
+  // Which board the inline name field makes: a plain one, or a goals board (template "goals", named "Goals" to start).
+  const [adding, setAdding] = useState<false | "board" | "goals">(false);
   const [addingFolder, setAddingFolder] = useState(false);
   const [picking, setPicking] = useState(false);
   // Set before a menu item opens something that takes focus (rename, the icon picker, a new board or folder's name).
@@ -116,8 +117,9 @@ export function SidebarWorkspaceSection({ workspace, pathname, hiddenBoardIds, d
   }
 
   async function createBoard(name: string) {
+    const goals = adding === "goals";
     setAdding(false);
-    const res = await uiCall("boards.create", { workspaceId: workspace.id, name });
+    const res = await uiCall("boards.create", { workspaceId: workspace.id, name, ...(goals ? { template: "goals" as const } : {}) });
     if (!res.ok) return void toast.error(res.message);
     router.push(`/boards/${res.data.id}`);
     router.refresh();
@@ -248,7 +250,7 @@ export function SidebarWorkspaceSection({ workspace, pathname, hiddenBoardIds, d
           className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
           onClick={() => {
             setOpen(true);
-            setAdding(true);
+            setAdding("board");
           }}
         >
           <PlusIcon />
@@ -286,9 +288,13 @@ export function SidebarWorkspaceSection({ workspace, pathname, hiddenBoardIds, d
             Change icon
           </DropdownMenuItem>
           <DropdownMenuSeparator />
-          <DropdownMenuItem onSelect={() => { skipFocus.current = true; setOpen(true); setAdding(true); }}>
+          <DropdownMenuItem onSelect={() => { skipFocus.current = true; setOpen(true); setAdding("board"); }}>
             <PlusIcon />
             New board
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => { skipFocus.current = true; setOpen(true); setAdding("goals"); }}>
+            <TargetIcon />
+            New goals
           </DropdownMenuItem>
           <DropdownMenuItem onSelect={() => void createDoc()}>
             <FileTextIcon />
@@ -351,7 +357,11 @@ export function SidebarWorkspaceSection({ workspace, pathname, hiddenBoardIds, d
               ) : null}
             </DragDropProvider>
             {adding ? (
-              <InlineInput placeholder="Board name" onSubmit={createBoard} onCancel={() => setAdding(false)} />
+              adding === "goals" ? (
+                <InlineInput key="goals" defaultValue="Goals" selectAll submitUnchanged ariaLabel="Goals name" onSubmit={createBoard} onCancel={() => setAdding(false)} />
+              ) : (
+                <InlineInput key="board" placeholder="Board name" onSubmit={createBoard} onCancel={() => setAdding(false)} />
+              )
             ) : null}
             {current.boards.length === 0 && !adding ? (
               <p className="px-2 py-1 text-xs text-muted-foreground">No boards yet.</p>

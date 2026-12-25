@@ -1,6 +1,6 @@
 "use client";
 
-import { CopyIcon, EyeIcon, EyeOffIcon, Link2Icon, MoreHorizontalIcon, PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
+import { CopyIcon, DownloadIcon, EyeIcon, EyeOffIcon, Link2Icon, MoreHorizontalIcon, PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AutomateButton } from "@/automations/automate-button";
 import { AppearancePicker } from "@/components/appearance/appearance-picker";
@@ -22,6 +22,9 @@ import type { Column, Item } from "@/lib/types";
 import { BoardProvider, useBoardApi } from "./board-context";
 import { CalendarColumnMenu } from "./calendar/calendar-column-menu";
 import { CalendarView } from "./calendar/calendar-view";
+import { BoardGoals } from "./goals/board-goals";
+import { GoalDialog } from "./goals/goal-dialog";
+import { GoalsView } from "./goals/goals-view";
 import { KanbanView } from "./kanban/kanban-view";
 import { BoardList } from "./list/board-list";
 import { ItemPanel } from "./panel/item-panel";
@@ -35,7 +38,7 @@ import { BoardToolbar } from "./toolbar/board-toolbar";
 import { GroupByMenu } from "./toolbar/group-by-menu";
 import { NEW_ITEM_NAME, firstGroupId } from "./new-item";
 import { openItem, useBoardUrl } from "./url-actions";
-import { shownView, type BoardViewKind } from "./url-state";
+import { isGoalsBoard, shownView, type BoardViewKind } from "./url-state";
 import { useBoard, type BoardData } from "./use-board";
 import { applyView } from "./view/apply";
 import { defaultKanbanGroupBy, resolveGroupBy } from "./view/group-by";
@@ -47,8 +50,9 @@ import { ViewSwitcher } from "./view-switcher";
 const BOARD_GROUPS: GroupBy = { kind: "groups" };
 
 // What takes the place of Hide and Group by in the toolbar: the Calendar's Date column; the Timeline's column, with
-// Group by (its sections are the table's) and without Hide.
+// Group by (its sections are the table's) and without Hide; nothing on Goals (its sections are the board's groups).
 const VIEW_CONTROLS: Partial<Record<BoardViewKind, ReactNode>> = {
+  goals: <></>,
   calendar: <CalendarColumnMenu />,
   timeline: <><TimelineColumnMenu /><GroupByMenu /></>,
 };
@@ -72,9 +76,9 @@ export function BoardView({ initial, hiddenFromMyWork = false }: {
   const shown = shownView(url.view, api.board.views);
   const { view, setView } = useBoardView(api.board.id, api.me);
   // The Calendar has no sections (Group by doesn't apply): it places the view's flat list by date. The Timeline's
-  // sections are the table's.
+  // sections are the table's. Goals' sections are the board's groups.
   const groupBy = useMemo(
-    () => shown === "calendar" ? BOARD_GROUPS : resolveGroupBy(view.groupBy, api.itemColumns, shown === "kanban" ? defaultKanbanGroupBy(api.itemColumns) : BOARD_GROUPS),
+    () => shown === "calendar" || shown === "goals" ? BOARD_GROUPS : resolveGroupBy(view.groupBy, api.itemColumns, shown === "kanban" ? defaultKanbanGroupBy(api.itemColumns) : BOARD_GROUPS),
     [view.groupBy, api.itemColumns, shown],
   );
   const sortKey = useCallback((columnId: string, item: Item) => {
@@ -95,13 +99,17 @@ export function BoardView({ initial, hiddenFromMyWork = false }: {
   const phone = usePhone();
 
   // New item: adds "New item" to the first group, then opens its name in the table (or its panel in other views and
-  // in the phone's list).
+  // in the phone's list). On Goals it is New goal, which opens the goal dialog for the first group; a group's own New
+  // goal opens it for that group.
   const [renameItemId, setRenameItemId] = useState<string | null>(null);
+  const [newGoalIn, setNewGoalIn] = useState<string | null>(null);
   const firstGroup = firstGroupId(api.board.groups);
   const { createItem } = api;
-  const newItem = useCallback(async () => {
-    if (!firstGroup) return;
-    const id = await createItem({ groupId: firstGroup, name: NEW_ITEM_NAME });
+  const newItem = useCallback(async (inGroup?: string) => {
+    const groupId = inGroup ?? firstGroup;
+    if (!groupId) return;
+    if (shown === "goals") return setNewGoalIn(groupId);
+    const id = await createItem({ groupId, name: NEW_ITEM_NAME });
     if (!id) return;
     if (shown === "table" && !phone) setRenameItemId(id);
     else openItem(id);
@@ -121,8 +129,15 @@ export function BoardView({ initial, hiddenFromMyWork = false }: {
                 canAddItem={firstGroup !== null}
                 shortcuts={shown === "table" ? TABLE_SHORTCUTS : undefined}
                 viewControls={VIEW_CONTROLS[shown]}
+                newItemLabel={shown === "goals" ? "New goal" : undefined}
+                searchOnly={shown === "goals"}
               />
-              {shown === "kanban" ? (
+              {shown === "goals" ? (
+                <>
+                  <GoalsView sections={result.sections} subitems={result.subitems} columns={columns} onNewGoal={(groupId) => void newItem(groupId)} />
+                  <GoalDialog open={newGoalIn !== null} onOpenChange={(open) => { if (!open) setNewGoalIn(null); }} goal={{ groupId: newGoalIn ?? "" }} />
+                </>
+              ) : shown === "kanban" ? (
                 <KanbanView sections={result.sections} columns={columns} />
               ) : shown === "calendar" ? (
                 <CalendarView items={result.items} />
@@ -161,7 +176,7 @@ export function BoardView({ initial, hiddenFromMyWork = false }: {
   );
 }
 
-/** Name and save state, quiet actions on the right, then the view tabs on the bottom border. */
+/** Name, the goals that count the board, and save state; quiet actions on the right, then the view tabs on the bottom border. */
 function BoardHeader({ hiddenFromMyWork }: { hiddenFromMyWork: boolean }) {
   const api = useBoardApi();
   // The menu's Rename starts the same edit a double-click on the name does.
@@ -176,7 +191,7 @@ function BoardHeader({ hiddenFromMyWork }: { hiddenFromMyWork: boolean }) {
           size="md"
           onChange={(patch) => void api.setBoardAppearance(patch)}
         />
-        {/* The name takes the room that's left and truncates; on a phone the actions shrink to icons first. */}
+        {/* The name takes the room that's left and truncates; on a phone the actions shrink to icons, and New group moves into the menu. */}
         <h1 className="min-w-0 text-lg font-semibold">
           <InlineEdit
             value={api.board.name}
@@ -186,11 +201,12 @@ function BoardHeader({ hiddenFromMyWork }: { hiddenFromMyWork: boolean }) {
             onSave={(name) => void api.renameBoard(name)}
           />
         </h1>
+        <BoardGoals goals={api.countedBy} />
         <SaveState pending={api.pendingCount} refused={api.refusedCount} />
         <div className="ml-auto flex shrink-0 items-center gap-1">
-          <AutomateButton />
-          <Button size="sm" variant="ghost" aria-label="New group" onClick={() => void api.createGroup("New group")}>
-            <PlusIcon /> <span className="hidden sm:inline">New group</span>
+          <AutomateButton onlyWithRules={isGoalsBoard(api.board.views)} />
+          <Button size="sm" variant="ghost" className="max-sm:hidden" onClick={() => void api.createGroup("New group")}>
+            <PlusIcon /> New group
           </Button>
           <BoardMenu hiddenFromMyWork={hiddenFromMyWork} onRename={() => setRenaming(true)} />
         </div>
@@ -201,7 +217,7 @@ function BoardHeader({ hiddenFromMyWork }: { hiddenFromMyWork: boolean }) {
 }
 
 /**
- * The header's menu: Rename, Duplicate, Copy link, Hide from my My Work (or Show), and Delete board (confirm, then Undo
+ * The header's menu: Rename, Duplicate, Copy link, Export to CSV, Hide from my My Work (or Show), and Delete board (confirm, then Undo
  * in the toast; the page goes to My Work).
  */
 function BoardMenu({ hiddenFromMyWork, onRename }: { hiddenFromMyWork: boolean; onRename(): void }) {
@@ -235,6 +251,11 @@ function BoardMenu({ hiddenFromMyWork, onRename }: { hiddenFromMyWork: boolean; 
             }
           }}
         >
+          {/* Below 640px the header has no New group button: it is here, so the name keeps its room. */}
+          <DropdownMenuItem className="sm:hidden" onSelect={() => void api.createGroup("New group")}>
+            <PlusIcon />
+            New group
+          </DropdownMenuItem>
           <DropdownMenuItem onSelect={() => { skipFocus.current = true; onRename(); }}>
             <PencilIcon />
             Rename
@@ -250,6 +271,15 @@ function BoardMenu({ hiddenFromMyWork, onRename }: { hiddenFromMyWork: boolean; 
             <Link2Icon />
             Copy link
           </DropdownMenuItem>
+          {/* The download runs as the active team too. */}
+          {otherTeam ? null : (
+            <DropdownMenuItem asChild>
+              <a href={`/api/boards/${api.board.id}/csv`}>
+                <DownloadIcon />
+                Export to CSV
+              </a>
+            </DropdownMenuItem>
+          )}
           <DropdownMenuSeparator />
           <DropdownMenuItem onSelect={() => void setHidden(api.board.id, !hiddenFromMyWork)}>
             {hiddenFromMyWork ? <EyeIcon /> : <EyeOffIcon />}

@@ -57,7 +57,7 @@ Claude, Cursor or Codex work on the same boards you do. You can also run the who
 
 **Plan the work**
 - **Boards:** workspaces, boards, groups, items and one level of subitems, with table, kanban, calendar and timeline (Gantt) views.
-- **Columns:** 24 types, including status, people, date, timeline, numbers, tags, files, doc, location, formula and rollup.
+- **Columns:** 25 types, including status, people, date, timeline, numbers, tags, files, doc, location, formula, rollup and goal.
 - **My Work:** one screen with Focus, what's due, Plan my day, a standup report and your Google Calendar events.
 - **Docs and files:** markdown docs and uploads in folders, with links to items.
 
@@ -103,6 +103,12 @@ There is also a REST API and the `tuesday` CLI, with personal tokens.
 You need Node.js 22 or later, pnpm 10, Postgres and an SMTP account (people sign in with a link sent by email). For
 Postgres, run your own or use a hosted one: we recommend [Neon](https://neon.com), which Tuesday Cloud runs on. The guide
 has [the steps for Neon](docs/self-hosting.md#use-neon-for-the-database).
+
+Tuesday also runs on Vercel. The button copies this repository to your GitHub account and creates the project, a Neon
+database and a file store. It needs Vercel Pro and a paid Neon plan, about $40 a month together in December 2026. The
+guide says [what it costs and what to fill in](docs/self-hosting.md#deploy-on-vercel).
+
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2FisAlmogK%2Ftuesdaywork&root-directory=apps%2Fweb&project-name=tuesday&repository-name=tuesday&env=BETTER_AUTH_SECRET%2CTUESDAY_SECRET_KEY%2CCRON_SECRET%2CSMTP_URL%2CEMAIL_FROM%2CTUESDAY_OWNER_EMAILS%2CTUESDAY_SIGNUP&envDefaults=%7B%22TUESDAY_SIGNUP%22%3A%22invite%22%7D&envDescription=Three%20secrets%2C%20your%20SMTP%20account%2C%20your%20email%20and%20who%20may%20sign%20up.%20The%20guide%20explains%20each%20one.&envLink=https%3A%2F%2Fgithub.com%2FisAlmogK%2Ftuesdaywork%2Fblob%2Fmain%2Fdocs%2Fself-hosting.md%23deploy-on-vercel&stores=%5B%7B%22type%22%3A%22integration%22%2C%22integrationSlug%22%3A%22neon%22%2C%22productSlug%22%3A%22neon%22%2C%22protocol%22%3A%22storage%22%7D%2C%7B%22type%22%3A%22blob%22%2C%22access%22%3A%22private%22%7D%5D)
 
 **[docs/self-hosting.md](docs/self-hosting.md) is the full guide**, from an empty database to your first team. In short:
 
@@ -179,7 +185,7 @@ Tuesday Cloud runs on [Vercel](https://vercel.com) and [Neon](https://neon.com) 
 
 ## Roadmap
 
-**Next:** export of everything a team has, a Docker image for the app, two-way Google Calendar sync, import straight from
+**Next:** a Docker image for the app, two-way Google Calendar sync, import straight from
 monday.com with an API token, and paying for Tuesday Cloud by card.
 
 **Later:** time tracking, dependencies between items on the timeline, a workload view, dashboards, live updates across
@@ -187,7 +193,7 @@ people, private workspaces, finer permissions and single sign-on.
 
 ## Docs
 
-- [docs/self-hosting.md](docs/self-hosting.md): run Tuesday on your own server.
+- [docs/self-hosting.md](docs/self-hosting.md): run Tuesday on your own server, or on Vercel.
 - [docs/architecture.md](docs/architecture.md): how it fits together.
 - [DESIGN.md](DESIGN.md): how it looks, and why.
 - [CONTRIBUTING.md](CONTRIBUTING.md): report a bug or suggest a change.

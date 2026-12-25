@@ -6,7 +6,7 @@ import { PHONE_PATTERN } from "../form-text.ts";
 export const COLUMN_TYPES = [
   "status", "priority", "dropdown", "tags", "text", "long_text", "link", "email", "phone",
   "numbers", "rating", "progress", "date", "timeline", "people", "checkbox", "item_id", "files", "doc", "location",
-  "rollup", "formula", "created", "last_updated",
+  "rollup", "formula", "created", "last_updated", "goal",
 ] as const;
 export type ColumnType = (typeof COLUMN_TYPES)[number];
 
@@ -58,11 +58,13 @@ const PeopleSettings = z.object({
 const RatingSettings = z.object({ width, max: z.number().int().min(5).max(10) }).passthrough();
 const TimelineSettings = z.object({ width, showDuration: z.boolean(), myWorkDateRank }).passthrough();
 const Plain = z.object({ width }).passthrough();
-// Rollup and Formula show numbers with these (unset: Rollup uses its source numbers column's).
+// Rollup and Formula show numbers with these (unset: Rollup uses its source numbers column's). summary is how a
+// group's line brings the items' numbers together (unset: an avg, min or max rollup keeps its function, the rest sum).
 const numberFormat = {
   unit: z.string().max(20).optional(),
   unitPosition: z.enum(["left", "right"]).optional(),
   decimals: z.number().int().min(0).max(4).optional(),
+  summary: z.enum(NUMBER_SUMMARIES).optional(),
 };
 // sourceColumnId and the function's fit to it are checked against the board in columns.create / columns.update.
 const RollupSettings = z.object({ width, sourceColumnId: z.string().optional(), function: z.enum(ROLLUP_FUNCTIONS), ...numberFormat });
@@ -77,6 +79,56 @@ const timestampValue = z.string().transform((s, ctx) => {
   }
   return iso;
 });
+
+/** How a Goal cell measures its goal (spec 2026-12-20-tuesday-goals-board-design). targets reads the goal's subitems'
+ *  own Goal cells (its targets); subitems and targets are for a top-level item only. */
+export const GOAL_KINDS = ["board_done", "count", "sum", "item", "subitems", "targets", "manual"] as const;
+export type GoalKind = (typeof GOAL_KINDS)[number];
+/** The statuses a person can set on a goal by hand; absent means automatic. */
+export const GOAL_STATUSES = ["on_track", "behind", "achieved", "dropped"] as const;
+/** The source column types a goal's `where` can narrow by, and the types a `sum` can add up. */
+export const GOAL_WHERE_TYPES: ReadonlySet<string> = new Set(["status", "priority", "dropdown", "checkbox"]);
+export const GOAL_SUM_TYPES: ReadonlySet<string> = new Set(["numbers", "rating"]);
+const GOAL_TARGET_KINDS: ReadonlySet<string> = new Set(["count", "sum", "manual"]);
+
+const goalNumber = z.number().finite();
+// Status and Priority take label ids, Dropdown option ids (any of them matches), Checkbox checked: true. The column's
+// type and the ids are checked against the source board in checkGoalRefs (actions/goals.ts).
+const GoalWhereSchema = z.object({
+  columnId: z.uuid(),
+  values: z.array(z.string().min(1)).min(1).max(50).optional(),
+  checked: z.literal(true).optional(),
+}).refine((w) => (w.values === undefined) !== (w.checked === undefined), { message: "A where takes values (Status, Priority or Dropdown) or checked: true (Checkbox)" });
+const GoalMeasureSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("board_done"), boardId: z.uuid(), groupId: z.uuid().optional() }),
+  z.object({ kind: z.literal("count"), boardId: z.uuid(), groupId: z.uuid().optional(), where: GoalWhereSchema.optional() }),
+  z.object({ kind: z.literal("sum"), boardId: z.uuid(), groupId: z.uuid().optional(), columnId: z.uuid(), where: GoalWhereSchema.optional() }),
+  z.object({ kind: z.literal("item"), itemId: z.uuid(), where: GoalWhereSchema.optional() }),
+  z.object({ kind: z.literal("subitems") }),
+  z.object({ kind: z.literal("targets") }),
+  z.object({ kind: z.literal("manual"), current: goalNumber }),
+]);
+/** A Goal cell: how the goal is measured, never its result (goals.progress works that out). */
+export const GoalValueSchema = z.object({
+  measure: GoalMeasureSchema,
+  target: goalNumber.optional(),
+  start: goalNumber.optional(),
+  unit: z.string().trim().max(12).optional(),
+  unitPosition: z.enum(["left", "right"]).optional(),
+  status: z.enum(GOAL_STATUSES).optional(),
+}).superRefine((v, ctx) => {
+  const kind = v.measure.kind;
+  if (GOAL_TARGET_KINDS.has(kind)) {
+    if (v.target === undefined) ctx.addIssue({ code: "custom", path: ["target"], message: `A ${kind} goal needs a target` });
+    else if (v.target === (v.start ?? 0)) ctx.addIssue({ code: "custom", path: ["target"], message: "The target must differ from the start" });
+  } else {
+    if (v.target !== undefined) ctx.addIssue({ code: "custom", path: ["target"], message: `A ${kind} goal sets its own target; leave target out` });
+    if (v.start !== undefined) ctx.addIssue({ code: "custom", path: ["start"], message: `A ${kind} goal starts at 0; leave start out` });
+  }
+  if (v.unit !== undefined && kind !== "manual") ctx.addIssue({ code: "custom", path: ["unit"], message: "Only a manual goal takes a unit (a sum uses its column's)" });
+});
+export type GoalValue = z.infer<typeof GoalValueSchema>;
+export type GoalWhere = z.infer<typeof GoalWhereSchema>;
 
 const label = (name: string, color: string): Label => ({ id: randomUUID(), name, color });
 const isoDate = z.iso.date();
@@ -152,6 +204,8 @@ export const columnTypes: Record<ColumnType, ColumnTypeDef> = {
   formula: { settings: FormulaSettings, value: null, defaultSettings: () => ({ expression: "" }) },
   created: { settings: Plain, value: timestampValue, defaultSettings: () => ({}) },
   last_updated: { settings: Plain, value: timestampValue, defaultSettings: () => ({}) },
+  // A goal's definition (item scope only). items.create/update and My Work also check its ids (checkGoalRefs).
+  goal: { settings: Plain, value: GoalValueSchema, defaultSettings: () => ({}) },
 };
 
 /** Column types whose written value is the item's created_at / updated_at, never stored in values. */

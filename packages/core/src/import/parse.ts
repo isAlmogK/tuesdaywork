@@ -4,7 +4,8 @@ import { inflateRaw } from "node:zlib";
 import ExcelJS from "exceljs";
 import { invalid } from "../runtime/errors.ts";
 import { type BoardDescriptionInput, IMPORT_LIMITS, groupColor, labelColor } from "./description.ts";
-import { guessColumn } from "./guess.ts";
+import { plainText } from "../export/csv.ts";
+import { dayRange, guessColumn } from "./guess.ts";
 
 export type Grid = string[][];
 type ColumnInput = NonNullable<BoardDescriptionInput["columns"]>[number];
@@ -250,7 +251,8 @@ function describeColumns(titles: string[], rows: Record<string, string>[]) {
     const values: Record<string, unknown> = {};
     for (const [title, raw] of Object.entries(cells)) {
       if (raw === "" || !types.has(title)) continue;
-      const value = types.get(title) === "numbers" ? Number(raw.replace(/,/g, "")) : (spelling.get(title)?.get(raw.toLowerCase()) ?? raw);
+      const type = types.get(title);
+      const value = type === "timeline" ? dayRange(raw) : type === "numbers" ? Number(raw.replace(/,/g, "")) : (spelling.get(title)?.get(raw.toLowerCase()) ?? raw);
       // An own value even for a "__proto__" header (plain assignment would drop it), as the checker does.
       Object.defineProperty(values, title, { value, enumerable: true, writable: true, configurable: true });
     }
@@ -383,6 +385,7 @@ export async function parseSpreadsheet(bytes: Uint8Array, fileName: string): Pro
   if (ext !== "xlsx" && ext !== "csv") throw invalid("Upload an .xlsx or .csv file");
   const { rows, offset } = trimGrid(ext === "xlsx" ? await readXlsx(bytes) : await readCsv(bytes));
   if (rows.length === 0) throw invalid("The file has no rows");
-  if (isMondayExport(rows)) return fromMonday(rows, offset);
+  // Tuesday's own CSV has this layout too, with apostrophes that keep a spreadsheet from running text as a formula.
+  if (isMondayExport(rows)) return fromMonday(ext === "csv" ? rows.map((r) => r.map(plainText)) : rows, offset);
   return fromSheet(rows, fileName.replace(/\.[^.]+$/, "").trim().slice(0, 100) || "Imported board", offset);
 }

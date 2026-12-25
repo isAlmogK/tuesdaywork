@@ -61,6 +61,9 @@ export async function validateRule(ctx: ActionContext, boardId: string, rule: Pi
     return col;
   };
   const values = (path: string, scopeCols: ColumnLike[], v: Record<string, unknown>) => {
+    // A Goal cell is set up by a person (or an agent through items.update), never by a rule; rules can only check if it's empty.
+    const goal = scopeCols.find((c) => c.type === "goal" && c.id in v);
+    if (goal) return fail(path, `Rules can't set or match a Goal column's value. Use is empty or is not empty for ${goal.title}.`);
     try {
       validateValues(scopeCols, v, members);
     } catch (err) {

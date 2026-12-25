@@ -65,8 +65,8 @@ export function offsetOptions(): BlankOption[] {
 }
 
 const COMPUTED = new Set(["files", "item_id", "progress", "rollup", "formula", "created", "last_updated"]);
-// A rule can look at a Doc cell (is empty / is not empty) but not fill one: the builder has no doc picker.
-const NOT_SETTABLE = new Set([...COMPUTED, "doc"]);
+// A rule can look at a Doc or Goal cell (is empty / is not empty) but not fill one: the builder has no picker for them.
+const NOT_SETTABLE = new Set([...COMPUTED, "doc", "goal"]);
 /** Columns an action can write: not uploads, Doc cells, computed or read-only (imported) columns. */
 export const isSettable = (c: BoardColumnShape) => !NOT_SETTABLE.has(c.type) && c.settings.readOnly !== true;
 /** Columns a trigger or condition can look at. */
@@ -140,7 +140,7 @@ export function recipientOptions(board: BoardShape, opts: { columns: boolean }):
 
 const BASE_OPS: ConditionOp[] = ["is", "is_not", "is_empty", "is_not_empty"];
 export function opsFor(type: string): ConditionOp[] {
-  if (type === "doc" || type === "location") return ["is_empty", "is_not_empty"];
+  if (type === "doc" || type === "location" || type === "goal") return ["is_empty", "is_not_empty"];
   if (["text", "long_text", "tags", "people"].includes(type)) return [...BASE_OPS, "contains"];
   if (type === "date") return [...BASE_OPS, "before", "after"];
   return BASE_OPS;

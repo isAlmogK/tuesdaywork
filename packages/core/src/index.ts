@@ -48,9 +48,12 @@ export type {
 export { LookupRefused, LookupTrouble, type FetchLike, type LookupRequest, type LookupResult, type LookupRuntime } from "./lookup/types.ts";
 export { LocalDiskStorage } from "./storage/local-disk.ts";
 export { S3Storage, type S3Options } from "./storage/s3.ts";
+export { BlobStorage, type BlobApi } from "./storage/blob.ts";
 export { storageFromEnv } from "./storage/from-env.ts";
 export { DEFAULT_FILES_DIR, resolveFilesDir } from "./storage/files-dir.ts";
-export { COLUMN_TYPES, columnTypes, type ColumnType } from "./columns/types.ts";
+export { COLUMN_TYPES, columnTypes, GOAL_KINDS, GOAL_STATUSES, GoalValueSchema, type ColumnType, type GoalKind, type GoalValue, type GoalWhere } from "./columns/types.ts";
+export { GoalProgressSchema, MAX_GOALS, type GoalProgress } from "./actions/goals.ts";
+export type { GoalOverride, GoalProblem, GoalStatus } from "./goals/status.ts";
 export { APPEARANCE_COLORS, APPEARANCE_ICONS, BOARD_APPEARANCE, FOLDER_APPEARANCE, WORKSPACE_APPEARANCE, type AppearanceColor, type AppearanceIcon } from "./appearance.ts";
 export {
   ACTION_TYPES, allowedActionTypes, carryPlan, CONDITION_OPS, CREATOR, CREATOR_LEFT, describeRule, displayValue, EMAIL_LIMIT_REACHED, EMAIL_NOT_SET_UP,

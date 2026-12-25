@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { BoardProvider } from "@/board/board-context";
 import { ItemPanel } from "@/board/panel/item-panel";
@@ -22,9 +22,11 @@ interface Loaded { board: BoardDetail; items: Item[]; files: FileInfo[]; docs: D
  * it in place. The panel's board name goes to the item on its board. `missing` is the toast for an item the page can't
  * open (not in its list, deleted, or moved out of reach).
  */
-export function ItemSheet({ itemFor, activeTeamId, membersByTeam, me, onChanged, missing = "That item isn't in My Work" }: {
+export function ItemSheet({ itemFor, activeTeamId, membersByTeam, me, onChanged, missing = "That item isn't in My Work", actions }: {
   itemFor(itemId: string): SheetItem | undefined; activeTeamId: string; membersByTeam: Record<string, Member[]>; me: string; onChanged(): void;
   missing?: string;
+  /** More buttons for the panel's header (My Work's Snooze). */
+  actions?(itemId: string): ReactNode;
 }) {
   const { item: itemId } = useBoardUrl();
   // Read by the load below, which runs per board, not per item.
@@ -82,7 +84,7 @@ export function ItemSheet({ itemFor, activeTeamId, membersByTeam, me, onChanged,
   if (need.kind === "ready" && loaded) {
     const { teamId, teamName, ...board } = loaded;
     return (
-      <LoadedPanel key={board.board.id} teamId={teamId} teamName={teamName} activeTeamId={activeTeamId}
+      <LoadedPanel key={board.board.id} teamId={teamId} teamName={teamName} activeTeamId={activeTeamId} actions={actions}
         initial={{ ...board, members: membersByTeam[teamId] ?? [], me }} />
     );
   }
@@ -100,17 +102,19 @@ export function ItemSheet({ itemFor, activeTeamId, membersByTeam, me, onChanged,
 }
 
 /** Another team's item: every board call the panel makes runs as that team. */
-function LoadedPanel({ initial, teamId, teamName, activeTeamId }: { initial: BoardData; teamId: string; teamName: string; activeTeamId: string }) {
+function LoadedPanel({ initial, teamId, teamName, activeTeamId, actions }: {
+  initial: BoardData; teamId: string; teamName: string; activeTeamId: string; actions?(itemId: string): ReactNode;
+}) {
   const other = teamId !== activeTeamId;
   const call = useMemo(() => (other ? ((name, input) => uiCallAs(teamId, name, input)) as UiCaller : uiCall), [other, teamId]);
   const router = useRouter();
   const { item: itemId } = useBoardUrl();
   const boardId = initial.board.id;
   const onOpenBoard = itemId ? () => void openOnBoard({ boardId, itemId, teamId, teamName }, activeTeamId, router.push) : undefined;
-  return <CallProvider call={call} otherTeam={other ? teamName : null}><Panel initial={initial} onOpenBoard={onOpenBoard} /></CallProvider>;
+  return <CallProvider call={call} otherTeam={other ? teamName : null}><Panel initial={initial} onOpenBoard={onOpenBoard} actions={actions} /></CallProvider>;
 }
 
-function Panel({ initial, onOpenBoard }: { initial: BoardData; onOpenBoard?: () => void }) {
+function Panel({ initial, onOpenBoard, actions }: { initial: BoardData; onOpenBoard?: () => void; actions?(itemId: string): ReactNode }) {
   const api = useBoard(initial);
-  return <BoardProvider value={api}><ItemPanel onOpenBoard={onOpenBoard} /></BoardProvider>;
+  return <BoardProvider value={api}><ItemPanel onOpenBoard={onOpenBoard} actions={actions} /></BoardProvider>;
 }

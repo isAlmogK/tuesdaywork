@@ -10,7 +10,8 @@ import { DELETE_DAYS, GRACE_DAYS, READ_ONLY_DAYS, type PlansMode } from "./plans
 
 /**
  * The hourly job (GET /api/cron/hourly on Vercel, the self-host worker once an hour). With plans cloud: the plan notices
- * and deleting teams locked for 90 days. Always: removing the bytes of files deleted over 30 days ago. Owner connection.
+ * and deleting teams locked for 90 days. Always: removing the bytes of files deleted over 30 days ago, and unfinished
+ * uploads older than a day where the storage can't do that itself. Owner connection.
  */
 
 const DAY_MS = 86_400_000;
@@ -96,6 +97,15 @@ export async function runHourly(
       result.purged = await purgeFiles(deps, { now, limit: PURGE_PER_RUN });
     } catch (err) {
       console.error("[tuesday] purging old files failed", err);
+    }
+  }
+
+  // Uploads that were started and never finished. R2 does this with a bucket rule; local disk and Vercel Blob can't.
+  if (inTime() && deps.storage?.sweepIncoming) {
+    try {
+      await deps.storage.sweepIncoming(DAY_MS, now.getTime());
+    } catch (err) {
+      console.error("[tuesday] sweeping unfinished uploads failed", err);
     }
   }
   return result;

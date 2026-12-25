@@ -194,6 +194,12 @@ test("Doc and Location values in words", () => {
   expect(displayValue(placeCol, { address: "Lisbon" }, board)).toBe("Lisbon");
 });
 
+test("a Goal column reads as empty or not in rules", () => {
+  const goalBoard: BoardShape = { ...board, columns: [...board.columns, { id: "c-goal", title: "Progress", type: "goal", scope: "item", settings: {} }] };
+  expect(describeCondition({ columnId: "c-goal", op: "is_not_empty" }, goalBoard)).toBe("Progress is not empty");
+  expect(describeValue(goalBoard.columns.at(-1)!, { measure: { kind: "subitems" } }, goalBoard)).toBe("a goal");
+});
+
 describe("email rules", () => {
   const board: BoardShape = {
     id: "b1", name: "Sales Pipeline", columns: [], groups: [], members: [],

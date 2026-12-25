@@ -22,7 +22,8 @@ export function SummaryRow({ group, items, columns, template }: { group: Group; 
 }
 
 function SummaryCell({ column, items }: { column: Column; items: Item[] }) {
-  const summary = summarize(column, items);
+  const api = useBoardApi();
+  const summary = summarize(column, items, undefined, api.cellContext);
   return (
     <div role="gridcell" data-column={column.title} className="flex min-w-0 items-center border-l border-grid-line px-cell">
       {summary ? <SummaryView summary={summary} column={column} /> : null}

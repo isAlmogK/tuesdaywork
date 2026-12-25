@@ -10,7 +10,7 @@ import type { Column, Item } from "@/lib/types";
 // The label editor reads only updateColumnSettings (Edit labels), which, as in My Work's rows, doesn't save here.
 const NO_CTX: CellContext = {
   members: [], subitemsOf: () => [], subitemColumns: [], itemColumns: [], isDone: () => false, updateColumnSettings: async () => false,
-  files: {}, uploadFiles: async () => {}, removeFile: async () => {}, docs: {}, rememberDoc: () => {}, createDoc: async () => null,
+  files: {}, uploadFiles: async () => {}, removeFile: async () => {}, docs: {}, rememberDoc: () => {}, createDoc: async () => null, goals: new Map(), saveValue: async () => null,
 };
 const blank = (column: Column): Item => ({
   id: "new-task", boardId: column.boardId, groupId: "", parentId: null, name: "", position: 0,

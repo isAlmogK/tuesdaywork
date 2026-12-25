@@ -92,10 +92,19 @@ const CELLS: Record<ColumnType, ReactNode> = {
   formula: <span className={`${text} w-full text-right tabular-nums`}>$50,400</span>,
   created: <span className={`${text} tabular-nums text-muted-foreground`}>Aug 27, 2024</span>,
   last_updated: <span className={`${text} tabular-nums text-muted-foreground`}>Dec 1, 2:40 PM</span>,
+  goal: (
+    <span className="flex w-full min-w-0 items-center gap-1.5">
+      <span aria-hidden className="h-1.5 w-6 shrink-0 overflow-hidden rounded-[3px] bg-muted">
+        <span className="block h-full w-3/5 bg-muted-foreground" />
+      </span>
+      <span className="shrink-0 text-xs tabular-nums">12 / 20</span>
+      <span className={pill} style={labelStyle("blue")}>On track</span>
+    </span>
+  ),
 };
 
 /**
- * "24 column types": a tile per type, its name and a sample cell, so the grid reads like a board's column headers over
+ * "25 column types": a tile per type, its name and a sample cell, so the grid reads like a board's column headers over
  * one row. Hairlines come from 1px gaps over bg-border, as in What's next. 3 across on phones, 6 from lg. It follows
  * What's in the box, also blue, so the gap between them is half a section's (each gives half its padding).
  */

@@ -28,6 +28,7 @@ export const COLUMN_META: Record<ColumnType, ColumnMeta> = {
   files: { label: "Files", width: 180, readOnly: false },
   doc: { label: "Doc", width: 200, readOnly: false },
   location: { label: "Location", width: 220, readOnly: false },
+  goal: { label: "Goal", width: 260, readOnly: false },
 };
 
 export const COLUMN_TYPE_ORDER = Object.keys(COLUMN_META) as ColumnType[];

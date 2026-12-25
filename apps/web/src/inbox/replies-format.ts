@@ -4,7 +4,8 @@ import type { TeamRef, TeamTag } from "@tuesday/core/my-work-merge";
 
 export type Reply = ActionOutput<"replies.list">["replies"][number];
 export type TeamReply = Reply & TeamTag;
-export type RepliesViewKind = "needs_you" | "all" | "done" | "not_interested" | "auto";
+/** "summary" is what a replies summary counted for its period; it is opened from a summary, not from the views line. */
+export type RepliesViewKind = "needs_you" | "all" | "done" | "not_interested" | "auto" | "summary";
 /** The Replies tab's views, in order. */
 export const REPLY_VIEWS: { value: RepliesViewKind; label: string }[] = [
   { value: "needs_you", label: "Needs you" },
@@ -32,7 +33,7 @@ function urlTime(value: string | null): string | null {
 
 /**
  * The Inbox's address: ?tab=replies opens the Replies tab (anything else, Notifications), with an optional board and
- * time range (from, to: ISO times or dates) for links such as build B's summary. A value that can't be one is dropped.
+ * time range (from, to: ISO times or dates). A replies summary's link has both ends: see urlView. A value that can't be one is dropped.
  */
 export function readInboxUrl(params: { get(name: string): string | null }): { tab: InboxTab; board: string | null; from: string | null; to: string | null } {
   const board = params.get("board");
@@ -43,6 +44,14 @@ export function readInboxUrl(params: { get(name: string): string | null }): { ta
     to: urlTime(params.get("to")),
   };
 }
+
+/**
+ * The view an address opens: a period (both ends, a replies summary's link) its summary, one end All, none Needs you.
+ * `boardKnown` is false when the address names a board that isn't one of the mailboxes' (deleted, or its mailbox is
+ * gone): then the period opens All, since a summary without its board would list every board's replies as one summary.
+ */
+export const urlView = (url: { from: string | null; to: string | null }, boardKnown = true): RepliesViewKind =>
+  url.from && url.to ? (boardKnown ? "summary" : "all") : url.from || url.to ? "all" : "needs_you";
 
 /** A server page's searchParams, read the way URLSearchParams is: the first value of a repeated key. */
 export const paramsOf = (record: Record<string, string | string[] | undefined>) => ({
@@ -147,11 +156,12 @@ export function mergeReplies(parts: RepliesPart[]): TeamReply[] {
     .sort(newestFirst);
 }
 
-/** Marking a row done (or not done) takes it out of Needs you and All (or out of Done). */
+/** Marking a row done (or not done) takes it out of Needs you and All (or out of Done). A summary keeps both. */
 export const leavesView = (view: RepliesViewKind, done: boolean) => (done ? view === "needs_you" || view === "all" : view === "done");
 
-/** The empty Replies list (DESIGN.md copy): All says how replies come in; the other views offer All. */
+/** The empty Replies list (DESIGN.md copy): All says how replies come in; the other views offer All; a summary is closed. */
 export function emptyReplies(view: RepliesViewKind): { message: string; hint: string | null; showAll: boolean } {
+  if (view === "summary") return { message: "No replies in this summary.", hint: null, showAll: false };
   if (view === "all") return { message: "No replies yet.", hint: "Connect a mailbox in Settings → Email.", showAll: false };
   if (view === "not_interested") return { message: "Nobody said no.", hint: null, showAll: true };
   if (view === "done") return { message: "Nothing is marked done.", hint: null, showAll: true };

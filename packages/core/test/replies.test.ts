@@ -158,7 +158,41 @@ test("labels decide the views: Needs you keeps engaged and unread replies; Not i
   await expect(s.a.call("replies.setLabel", { messageId: mine.id, label: "hot" })).rejects.toMatchObject({ code: "invalid" });
 });
 
-test("replies.markDone sets and clears done on the conversation's latest received message", async () => {
+test("an automatic reply doesn't bring a done conversation back; a message from the person does", async () => {
+  const s = await setup();
+  const key = { mailboxId: s.box.id, threadKey: "t-1" };
+  const views = async () => Promise.all((["all", "done"] as const).map(async (view) => (await s.a.call("replies.list", { view })).replies.map((r) => r.threadKey)));
+  sent("t-1", PAT);
+  received("t-1", PAT, { text: "Not for us" });
+  await s.run();
+  await s.a.call("replies.markDone", { ...key, done: true });
+  // A follow-up meets Pat's out of office: the conversation stays done, with the automatic reply as its latest.
+  sent("t-1", PAT, { subject: "Re: K9 records", text: "One last try" });
+  received("t-1", PAT, { subject: "Automatic reply: K9 records", text: "Away until Jan 5", autoReply: true });
+  await s.run();
+  expect(await views()).toEqual([[], ["t-1"]]);
+  expect((await s.a.call("replies.list", { view: "done" })).replies).toMatchObject([{ done: true, autoReply: true, snippet: "Away until Jan 5" }]);
+  expect((await s.a.call("replies.get", key)).reply.done).toBe(true);
+  expect(await s.a.call("replies.list", {})).toMatchObject({ replies: [], needsYou: 0 });
+
+  // Not done clears it, though the message that was marked isn't the latest received.
+  expect(await s.a.call("replies.markDone", { ...key, done: false })).toEqual({ done: false });
+  expect(await views()).toEqual([["t-1"], []]);
+  expect((await s.a.call("replies.get", key)).reply.done).toBe(false);
+
+  // Done again, and Pat writes: that brings it back. Read as an out of office (no header said so), it is done again.
+  await s.a.call("replies.markDone", { ...key, done: true });
+  received("t-1", PAT, { text: "I'm away, back in January" });
+  await s.run();
+  expect(await views()).toEqual([["t-1"], []]);
+  const messageId = (await s.a.call("replies.get", key)).reply.messageId!;
+  await s.a.call("replies.setLabel", { messageId, label: "out_of_office" });
+  expect(await views()).toEqual([[], ["t-1"]]);
+  await s.a.call("replies.setLabel", { messageId, label: "interested" });
+  expect(await views()).toEqual([["t-1"], []]);
+});
+
+test("replies.markDone sets done on the conversation's latest received message and clears it", async () => {
   const s = await setup();
   const teammate = await addMember(s.a.accountId);
   const { sam } = await threeConversations(s);
@@ -195,6 +229,40 @@ test("replies.list filters by mailbox, board and period", async () => {
   expect(await keys({ to: early.date })).toEqual(["t-1"]);
   expect(await keys({ from: late.date })).toEqual(["t-5"]);
   expect(await keys({ from: early.date, to: late.date })).toEqual(["t-5", "t-1"]);
+});
+
+test("view summary lists what a replies summary counted: done conversations too, by when the reply was stored", async () => {
+  const s = await setup();
+  // Mail from a month ago, stored now.
+  const old = (minute: number) => new Date(Date.now() - 30 * 86_400_000 + minute * 60_000).toISOString();
+  const start = new Date(Date.now() - 5_000).toISOString();
+  sent("t-1", PAT, { date: old(1) });
+  const pat = received("t-1", PAT, { date: old(2) });
+  sent("t-2", SAM, { date: old(3) });
+  received("t-2", SAM, { date: old(4) });
+  sent("t-2", SAM, { subject: "Re: K9 records", date: old(5) });
+  received("t-3", DANA, { subject: "Pricing", date: old(6) });
+  // Nobody answered this one.
+  sent("t-9", DANA, { date: old(7) });
+  await s.run();
+  await s.a.call("replies.markDone", { mailboxId: s.box.id, threadKey: "t-3", done: true });
+  const later = new Date(Date.now() + 3_600_000).toISOString();
+  const summary = async (input: Record<string, unknown>) => (await s.a.call("replies.list", { view: "summary", ...input })).replies.map((r) => [r.threadKey, r.done]);
+
+  // All leaves out the done conversation, and the one nobody answered (it isn't a reply, and can't be marked done).
+  expect((await s.a.call("replies.list", { view: "all" })).replies.map((r) => r.threadKey)).toEqual(["t-2", "t-1"]);
+  expect((await s.a.call("replies.list", { view: "done" })).replies.map((r) => r.threadKey)).toEqual(["t-3"]);
+  expect(await summary({ from: old(0), to: later })).toEqual([["t-3", true], ["t-2", false], ["t-1", false]]);
+  expect(await summary({ from: old(0), to: later, boardId: s.board.id })).toHaveLength(3);
+  // Stored in the period but sent before it: a reply with a label counts, one never read (a history pull's old mail) doesn't.
+  expect(await summary({ from: start, to: later })).toHaveLength(3);
+  await withAccount(db, s.a.accountId, (tx) => tx.update(emailMessages).set({ label: null, labelSource: null }).where(eq(emailMessages.direction, "in")));
+  expect(await summary({ from: start, to: later })).toEqual([]);
+  await s.a.call("replies.setLabel", { messageId: (await s.rowOf(pat.messageId)).id, label: "interested" });
+  expect(await summary({ from: start, to: later })).toEqual([["t-1", false]]);
+  // Stored before the period.
+  expect(await summary({ from: later, to: new Date(Date.now() + 7_200_000).toISOString() })).toEqual([]);
+  await expect(s.a.call("replies.list", { view: "summary", from: start })).rejects.toMatchObject({ code: "invalid" });
 });
 
 test("replies.list pages by 50, newest first, with conversations that share a time", async () => {

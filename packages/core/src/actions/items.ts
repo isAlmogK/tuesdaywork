@@ -10,6 +10,7 @@ import { invalid, notFound } from "../runtime/errors.ts";
 import type { ActionContext, Via } from "../runtime/types.ts";
 import { loadBoard } from "./boards.ts";
 import { checkDocIds } from "./docs.ts";
+import { checkGoalRefs } from "./goals.ts";
 import { loadGroup } from "./groups.ts";
 import { memberIds } from "./members.ts";
 
@@ -72,6 +73,7 @@ async function cleanValues(ctx: ActionContext, boardId: string, isSubitem: boole
   const cols = await columnsFor(ctx, boardId, isSubitem ? "subitem" : "item");
   const cleaned = validateValues(cols, values, await memberIds(ctx), { allowTimestamps: true });
   await checkDocIds(ctx, cols, cleaned, current);
+  await checkGoalRefs(ctx, cols, cleaned, current);
   return splitTimestamps(cols, cleaned);
 }
 
@@ -254,7 +256,8 @@ export const itemsUpdate = defineAction({
   name: "items.update",
   description: "Rename an item and/or set column values. values is keyed by column id; null clears a value. Status uses the label id. " +
     "A value for a created or last_updated column (an ISO date-time, YYYY-MM-DD HH:MM:SS UTC or YYYY-MM-DD) sets the " +
-    "item's creation or last-change time instead, for example to keep the times of items migrated from another tool.",
+    "item's creation or last-change time instead, for example to keep the times of items migrated from another tool. " +
+    "A Goal cell's value is how the goal is measured (see columns.create); goals.progress reads its progress.",
   input: z.object({ itemId: Id, name: z.string().min(1).max(500).optional(), values: Values.optional() }),
   output: ItemSchema,
   kind: "write",

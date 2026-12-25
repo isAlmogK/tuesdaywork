@@ -18,11 +18,12 @@ import { cn } from "@/lib/utils";
 import { uiCall } from "@/server/ui-call";
 import { type Draft, SAVE_DELAY_MS, SAVE_LABEL, type SaveState, saveOutcome, warnOnLeave } from "./autosave";
 import { caretRect, placeBelow } from "./caret";
+import { ExportMenu } from "./export-menu";
 import { itemIdsIn, itemLinkMarkdown, replaceQuery } from "./item-links";
+import { MAX_LINKS } from "./links";
 import { LiveEditor } from "./live-editor";
 
 const MAX_BODY = 200_000;
-const MAX_LINKS = 100; // the docs.links input cap
 const MODE_KEY = "tuesday.docMode";
 const PICKER_WIDTH = 288; // w-72
 const OPTION_HEIGHT = 28;
@@ -248,6 +249,19 @@ export function DocEditor({ initial, files: initialFiles }: { initial: DocDetail
     setSave("saved");
   }
 
+  /** Saves what is pending (Export's PDF reads the saved doc). False when it can't be saved now. */
+  async function flush(): Promise<boolean> {
+    const until = Date.now() + 10_000;
+    while (stateRef.current !== "saved" && stateRef.current !== "conflict" && Date.now() < until) {
+      if (saving.current) await new Promise((r) => setTimeout(r, 100));
+      else {
+        await save.current();
+        if (failures.current > 0) return false;
+      }
+    }
+    return stateRef.current === "saved";
+  }
+
   async function attach(list: File[]) {
     for (const file of list) {
       const res = await uploadFile(file, { docId: initial.id });
@@ -310,6 +324,7 @@ export function DocEditor({ initial, files: initialFiles }: { initial: DocDetail
             ))}
           </div>
           <span data-testid="save-state" aria-live="polite" className="text-xs text-muted-foreground">{SAVE_LABEL[state]}</span>
+          <ExportMenu docId={initial.id} links={links} draft={() => draft.current} flush={flush} />
           <ConfirmDelete label="Delete doc" title={`Delete “${title}”?`} description="You can undo it from the message that follows." onConfirm={() => void remove()} />
         </div>
         <p className="text-xs text-muted-foreground">

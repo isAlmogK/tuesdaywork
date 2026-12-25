@@ -15,12 +15,13 @@ import { cn } from "@/lib/utils";
 import { useBoardApi } from "./board-context";
 import { setBoardUrl, useBoardUrl } from "./url-actions";
 import {
-  hasAddedView, shownView, viewParam, viewsToAdd, withAddedView, withoutAddedView,
+  hasAddedView, isGoalsBoard, shownView, viewParam, viewsToAdd, withAddedView, withoutAddedView,
   type AddableView, type AddedView, type BoardViewKind,
 } from "./url-state";
 
 /** The board's view tabs, in order. A new view adds its name to BOARD_VIEWS (url-state.ts) and an entry here. */
 export const VIEW_TABS: { view: BoardViewKind; label: string }[] = [
+  { view: "goals", label: "Goals" },
   { view: "table", label: "Table" },
   { view: "kanban", label: "Kanban" },
   { view: "calendar", label: "Calendar" },
@@ -39,9 +40,10 @@ export const removeViewTitle = (view: AddedView) => `Remove the ${label(view)} v
 export const REMOVE_VIEW_BODY = "The items and their dates stay. Anyone can add it again.";
 
 /**
- * Underlined text tabs that sit on the board header's bottom border. Table and Kanban are on every board; Calendar
- * and Timeline show once added from Add view, and Form once the board has a form (or the Form view is open). Add view, after the tabs, lists what the board doesn't have yet. The open added view's tab has a menu with
- * Remove view. The forms are listed again when the view or the open form changes, so adding or deleting one in the
+ * Underlined text tabs that sit on the board header's bottom border. Table and Kanban are on every board but a goals
+ * board, which has Goals in their place (isGoalsBoard). Calendar and Timeline show once added from Add view, and Form
+ * once the board has a form (or the Form view is open). Add view, after the tabs, lists what the board doesn't have
+ * yet (never Goals, and nothing on a goals board). A goals board whose only tab is Goals has no tab row at all. The open Calendar or Timeline tab has a menu with Remove view. The forms are listed again when the view or the open form changes, so adding or deleting one in the
  * form editor shows here.
  */
 export function ViewSwitcher() {
@@ -53,6 +55,7 @@ export function ViewSwitcher() {
   const [hasForms, setHasForms] = useState<boolean | null>(null);
   const [adding, setAdding] = useState(false);
   const view = shownView(url.view, boardViews);
+  const goalsBoard = isGoalsBoard(boardViews);
 
   useEffect(() => {
     let live = true;
@@ -71,34 +74,40 @@ export function ViewSwitcher() {
     setAdding(false);
     if (!res.ok) return void toast.error(res.message);
     setHasForms(true);
-    setBoardUrl({ view: viewParam("form"), form: res.data.id, item: null }, "push");
+    setBoardUrl({ view: viewParam("form", boardViews), form: res.data.id, item: null }, "push");
   }
 
-  function addView(added: AddableView) {
+  async function addView(added: AddableView) {
     if (added === "form") return void addForm();
-    // Shown at once (use-board puts it back with a toast if refused, and the URL then falls back to the table).
-    void api.setBoardViews(withAddedView(boardViews, added));
-    setBoardUrl({ view: viewParam(added), form: null }, "push");
+    // Shown at once (use-board puts it back with a toast if refused, and the URL then falls back to the default view).
+    const next = withAddedView(boardViews, added);
+    void api.setBoardViews(next);
+    setBoardUrl({ view: viewParam(added, next), form: null }, "push");
   }
 
   function removeView(removed: AddedView) {
-    void api.setBoardViews(withoutAddedView(boardViews, removed));
-    if (url.view === removed) setBoardUrl({ view: viewParam("table") });
+    const next = withoutAddedView(boardViews, removed);
+    void api.setBoardViews(next);
+    // The open view goes: show the board's default.
+    if (view === removed) setBoardUrl({ view: null });
   }
 
   const showForm = hasForms === true || view === "form";
   const tabs = VIEW_TABS.filter((tab) => {
     if (tab.view === "form") return showForm;
-    if (tab.view === "calendar" || tab.view === "timeline") return hasAddedView(boardViews, tab.view);
-    return true;
+    if (tab.view === "goals" || tab.view === "calendar" || tab.view === "timeline") return hasAddedView(boardViews, tab.view);
+    // Table and Kanban: not on a goals board, whose items show only as goal cards.
+    return !goalsBoard;
   });
   // Form is offered only once the forms are listed (and not while the Form view is open).
   const toAdd = viewsToAdd(boardViews, hasForms !== false || view === "form");
+  if (goalsBoard && tabs.length === 1) return null;
   return (
     <div className="flex h-9 items-end gap-5">
       <div role="tablist" aria-label="Board views" className="flex h-full items-end gap-5">
         {tabs.map((tab) => {
           const selected = view === tab.view;
+          // Goals is what makes a goals board, so it has no Remove view.
           const removable = selected && (tab.view === "calendar" || tab.view === "timeline");
           return (
             <div
@@ -116,7 +125,7 @@ export function ViewSwitcher() {
                   "flex h-full items-center rounded-t-sm px-0.5 text-sm font-medium transition-colors duration-100 outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   selected ? "text-foreground" : "text-muted-foreground hover:text-foreground",
                 )}
-                onClick={() => setBoardUrl({ view: viewParam(tab.view), ...(tab.view === "form" ? { item: null } : { form: null }) })}
+                onClick={() => setBoardUrl({ view: viewParam(tab.view, boardViews), ...(tab.view === "form" ? { item: null } : { form: null }) })}
               >
                 {tab.label}
               </button>
@@ -136,7 +145,7 @@ export function ViewSwitcher() {
             {toAdd.map((added) => {
               const { label: itemLabel, icon: Icon } = ADD_VIEW_ITEMS[added];
               return (
-                <DropdownMenuItem key={added} onSelect={() => addView(added)}>
+                <DropdownMenuItem key={added} onSelect={() => void addView(added)}>
                   <Icon /> {itemLabel}
                 </DropdownMenuItem>
               );

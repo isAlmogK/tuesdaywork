@@ -48,3 +48,61 @@ test("text and checkbox columns have no summary", () => {
   expect(summarize(makeColumn({ type: "text" }), [makeItem()])).toBeNull();
   expect(summarize(makeColumn({ type: "checkbox" }), [makeItem()])).toBeNull();
 });
+
+// Formula and Rollup columns: the group's line is worked out from each item's computed value.
+const cost = makeColumn({ id: "cost", type: "numbers", title: "Cost" });
+const subHours = makeColumn({ id: "h", scope: "subitem", type: "numbers", title: "Hours", settings: { unit: "h", unitPosition: "right" } });
+const subSpan = makeColumn({ id: "s", scope: "subitem", type: "timeline", title: "Timeline" });
+const yearly = (settings: Record<string, unknown> = {}) =>
+  makeColumn({ id: "y", type: "formula", settings: { expression: "{cost} * 12", unit: "$", unitPosition: "left", decimals: 2, ...settings } });
+const rollup = (fn: string, source = "h", settings: Record<string, unknown> = {}) =>
+  makeColumn({ id: `r-${fn}`, type: "rollup", settings: { sourceColumnId: source, function: fn, ...settings } });
+const a = makeItem({ id: "a", values: { cost: 10 } });
+const b = makeItem({ id: "b", values: { cost: 2.5 } });
+const c = makeItem({ id: "c" });
+const subsOf: Record<string, ReturnType<typeof makeItem>[]> = {
+  a: [makeItem({ parentId: "a", values: { h: 2, s: { from: "2026-11-02", to: "2026-11-06" } } }), makeItem({ parentId: "a", values: { h: 4 } })],
+  b: [makeItem({ parentId: "b", values: { h: 9, s: { from: "2026-11-09", to: "2026-11-20" } } })],
+};
+const ctx = { itemColumns: [cost, yearly()], subitemColumns: [subHours, subSpan], subitemsOf: (id: string) => subsOf[id] ?? [] };
+
+test("formula: number results are summed by default, in the column's format", () => {
+  expect(summarize(yearly(), [a, b], today, ctx)).toEqual({ kind: "text", text: "$150.00" });
+});
+
+test("formula: the Group summary setting picks avg, min, max, count or nothing", () => {
+  expect(summarize(yearly({ summary: "avg" }), [a, b], today, ctx)).toEqual({ kind: "text", text: "$75.00" });
+  expect(summarize(yearly({ summary: "min" }), [a, b], today, ctx)).toEqual({ kind: "text", text: "$30.00" });
+  expect(summarize(yearly({ summary: "max" }), [a, b], today, ctx)).toEqual({ kind: "text", text: "$120.00" });
+  expect(summarize(yearly({ summary: "count" }), [a, b], today, ctx)).toEqual({ kind: "text", text: "2" });
+  expect(summarize(yearly({ summary: "none" }), [a, b], today, ctx)).toBeNull();
+});
+
+test("formula: text results and errors have no summary; dates show earliest to latest", () => {
+  const label = makeColumn({ id: "l", type: "formula", settings: { expression: 'IF({cost} > 5, "High", "Low")' } });
+  expect(summarize(label, [a, b], today, ctx)).toBeNull();
+  const broken = makeColumn({ id: "x", type: "formula", settings: { expression: "{cost} / 0" } });
+  expect(summarize(broken, [a, b], today, ctx)).toBeNull();
+  const due = makeColumn({ id: "d", type: "date", title: "Due" });
+  const later = makeColumn({ id: "f", type: "formula", settings: { expression: "{d} + 7" } });
+  const items = [makeItem({ values: { d: { date: "2026-11-03" } } }), makeItem({ values: { d: { date: "2026-11-13" } } })];
+  expect(summarize(later, items, today, { ...ctx, itemColumns: [due, later] })).toEqual({ kind: "text", text: "Nov 10 – Nov 20" });
+});
+
+test("rollup: a sum is summed across the group with the source's unit; items without subitems add nothing", () => {
+  expect(summarize(rollup("sum"), [a, b, c], today, ctx)).toEqual({ kind: "text", text: "15 h" });
+  expect(summarize(rollup("sum"), [c], today, ctx)).toBeNull();
+});
+
+test("rollup: avg, min and max keep their function across the group; count and days add up", () => {
+  expect(summarize(rollup("avg"), [a, b], today, ctx)).toEqual({ kind: "text", text: "6 h" });
+  expect(summarize(rollup("min"), [a, b], today, ctx)).toEqual({ kind: "text", text: "2 h" });
+  expect(summarize(rollup("max"), [a, b], today, ctx)).toEqual({ kind: "text", text: "9 h" });
+  expect(summarize(rollup("count"), [a, b], today, ctx)).toEqual({ kind: "text", text: "3" });
+  expect(summarize(rollup("days", "s"), [a, b], today, ctx)).toEqual({ kind: "text", text: "17 days" });
+  expect(summarize(rollup("max", "h", { summary: "sum" }), [a, b], today, ctx)).toEqual({ kind: "text", text: "13 h" });
+});
+
+test("rollup: a span shows the group's earliest start to its latest end", () => {
+  expect(summarize(rollup("span", "s"), [a, b, c], today, ctx)).toEqual({ kind: "text", text: "Nov 2 – Nov 20" });
+});
