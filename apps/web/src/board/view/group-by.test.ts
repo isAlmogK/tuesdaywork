@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import type { Item, Member } from "@/lib/types";
 import { makeColumn, makeGroup, makeItem } from "@/test/fixtures";
-import { buildSections, canMoveItems, defaultKanbanGroupBy, moveTarget, orderedTopItems, resolveGroupBy, type Section } from "./group-by";
+import { buildSections, canMoveItems, defaultKanbanGroupBy, isAtTarget, moveOptions, moveTarget, orderedTopItems, resolveGroupBy, type Section } from "./group-by";
 import type { GroupBy } from "./types";
 
 const g1 = makeGroup({ id: "g1", name: "Now", position: 1 });
@@ -92,6 +92,33 @@ test("items move between sections only for board groups and status-like columns"
   const [now] = sections({ kind: "groups" }, []);
   expect(moveTarget({ kind: "groups" }, now!, columns)).toEqual({ kind: "group", groupId: "g1" });
   expect(moveTarget({ kind: "column", columnId: "own" }, now!, columns)).toBeNull();
+});
+
+test("move options are the sections on screen: groups by position, or the column's labels, with where each one moves an item", () => {
+  expect(moveOptions({ kind: "groups" }, board, columns)).toEqual([
+    { id: "g1", name: "Now", color: g1.color, target: { kind: "group", groupId: "g1" } },
+    { id: "g2", name: "Later", color: g2.color, target: { kind: "group", groupId: "g2" } },
+  ]);
+  expect(moveOptions({ kind: "column", columnId: "st" }, board, columns).map((o) => [o.name, o.target])).toEqual([
+    ["Working on it", { kind: "value", columnId: "st", value: "w" }],
+    ["Done", { kind: "value", columnId: "st", value: "d" }],
+    ["No status", { kind: "value", columnId: "st", value: null }],
+  ]);
+});
+
+test("no move options while grouped by a column items can't move between: a group move would land out of sight", () => {
+  expect(moveOptions({ kind: "column", columnId: "own" }, board, columns)).toEqual([]);
+  expect(moveOptions({ kind: "date", columnId: "due", bucket: "week" }, board, columns)).toEqual([]);
+});
+
+test("an item is already in its group, its label, or No status when its label is empty or gone", () => {
+  const options = moveOptions({ kind: "column", columnId: "st" }, board, columns);
+  const at = (item: Item) => options.filter((o) => isAtTarget(item, o.target, columns)).map((o) => o.name);
+  expect(at(makeItem({ values: { st: "d" } }))).toEqual(["Done"]);
+  expect(at(makeItem({ values: {} }))).toEqual(["No status"]);
+  expect(at(makeItem({ values: { st: "gone" } }))).toEqual(["No status"]);
+  expect(isAtTarget(makeItem({ groupId: "g1" }), { kind: "group", groupId: "g1" }, columns)).toBe(true);
+  expect(isAtTarget(makeItem({ groupId: "g2" }), { kind: "group", groupId: "g1" }, columns)).toBe(false);
 });
 
 test("top-level items follow group order, then position", () => {

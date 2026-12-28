@@ -45,7 +45,7 @@ test("an automation's entry is named by its rule, never by the person who made t
 const LOGGED = [
   "activity.undo", "automations.create", "automations.delete", "automations.setEnabled", "automations.update",
   "boards.create", "boards.delete", "boards.update", "columns.convertToPriority", "columns.create", "columns.delete", "columns.update",
-  "comments.create", "docs.create", "docs.delete", "docs.update", "files.create", "files.upload", "files.delete",
+  "comments.create", "docs.create", "docs.delete", "docs.update", "files.create", "files.upload", "files.updateText", "files.delete",
   "folders.create", "folders.delete", "folders.update", "forms.addQuestion", "forms.create", "forms.delete", "forms.publish",
   "forms.regenerateToken", "forms.update", "groups.create", "groups.delete", "groups.update", "import.board", "import.append",
   "items.create", "items.delete", "items.move", "items.moveToBoard", "items.update", "items.bulkUpdate",
@@ -75,6 +75,8 @@ test("settings, groups, columns, files, docs, forms and automations", () => {
   expect(activitySentence(entry("columns.update", { ...board, before: { title: "Owner" }, after: { title: "Lead" } }))).toBe("renamed the column Owner to “Lead”");
   expect(activitySentence(entry("files.create"))).toBe("added a file to Hero copy");
   expect(activitySentence(entry("files.create", board))).toBe("added a file");
+  expect(activitySentence(entry("files.updateText", { ...board, after: { name: "plan.md" } }))).toBe("edited the file plan.md");
+  expect(activitySentence(entry("files.updateText", board))).toBe("edited a file");
   expect(activitySentence(entry("forms.publish", { ...board, after: { title: "Event sign-up" } }))).toBe("published the form Event sign-up");
   expect(activitySentence(entry("forms.publish", board))).toBe("published a form");
   expect(activitySentence(entry("automations.update", { ...board, after: { name: "Finished work moves to Done" } }))).toBe("changed the automation “Finished work moves to Done”");

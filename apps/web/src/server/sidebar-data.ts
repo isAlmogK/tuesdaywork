@@ -18,7 +18,7 @@ export async function loadWorkspaceLists(caller: Caller, workspaceId: string): P
     boards: boards.map((b) => ({ id: b.id, name: b.name, icon: b.icon, color: b.color, folderId: b.folderId, position: b.position, createdAt: b.createdAt })),
     folders: folders.map((f) => ({ id: f.id, name: f.name, icon: f.icon, color: f.color, parentId: f.parentId, position: f.position, createdAt: f.createdAt })),
     docs: docs.map((d) => ({ id: d.id, title: d.title, folderId: d.folderId })),
-    files: files.map((f) => ({ id: f.id, name: f.name, folderId: f.folderId, downloadPath: f.downloadPath })),
+    files: files.map((f) => ({ id: f.id, name: f.name, folderId: f.folderId })),
   };
 }
 

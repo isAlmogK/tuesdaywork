@@ -443,6 +443,10 @@ app's tokens, type and ban list, with these additions.
 - Full-screen surfaces: the form builder (the board's Form tab) and the Automations center (a full-window dialog from
   Automate). The center has a top bar, a left nav in the sidebar's colours and a main area at most 56rem wide; below
   768px the nav becomes the underlined tabs.
+- The file viewer (`files/file-viewer.tsx`) is a dialog on `background`, up to 64rem wide with 32px left around it, full
+  screen on a phone. Its 48px header has the file's name (text-sm semibold), then size and date in muted `text-xs`, and
+  on the right Edit (Markdown only), Download and Close as ghost buttons. Editing adds a second row: the Live | Markdown
+  switch, Cancel and Save. Text sits in a 48rem column; tables, images and PDFs use the full width.
 - Command palette (`components/shell/command-palette.tsx`): ⌘K or Ctrl+K anywhere, `/` outside text fields, menus and
   dialogs, or the sidebar's Search row open one dialog (8px corners, 40rem wide, the screen less 2rem on a phone, 64px
   from the top and 96px from 640px), with the field "Search boards, items and docs, or run a command" and a list up to

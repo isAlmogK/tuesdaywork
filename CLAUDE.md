@@ -21,8 +21,8 @@ together: `docs/architecture.md`.
   `bulkCounters` in `packages/mcp/src/confirm.ts`, and new MCP resources or prompts as `ResourceDef`/`PromptDef`.
 - `packages/mcp`, `packages/rest` and `packages/cli` import core's runtime only from `@tuesday/core/errors`.
 - In `apps/web`, only `src/lib/core.ts` creates a database handle. Client Components import only types from
-  `@tuesday/core`, except `@tuesday/core/appearance`, `@tuesday/core/my-work-merge`, `@tuesday/core/computed` and
-  `@tuesday/core/email-text` (no package imports, safe at runtime).
+  `@tuesday/core`, except `@tuesday/core/appearance`, `@tuesday/core/my-work-merge`, `@tuesday/core/computed`,
+  `@tuesday/core/email-text` and `@tuesday/core/file-kind` (no package imports, safe at runtime).
   Server Functions return `Result` and never throw.
 
 ## Commands

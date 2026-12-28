@@ -2,14 +2,14 @@ import { describe, expect, it, vi } from "vitest";
 import { makeItem } from "@/test/fixtures";
 import { rowActions, type RowActionContext } from "./row-actions";
 
-const groups = [
-  { id: "g1", name: "This week", color: "blue" },
-  { id: "g2", name: "Next up", color: "purple" },
+const groups: RowActionContext["moves"] = [
+  { id: "g1", name: "This week", color: "blue", current: true, run: vi.fn() },
+  { id: "g2", name: "Next up", color: "purple", current: false, run: vi.fn() },
 ];
 
 function ctx(p: Partial<RowActionContext> = {}): RowActionContext {
   return {
-    groups, bulkCount: 0, open: vi.fn(), rename: vi.fn(), duplicate: vi.fn(), copyLink: vi.fn(), move: vi.fn(), moveToBoard: vi.fn(), delete: vi.fn(), ...p,
+    moves: groups, moveLabel: "Move to group", bulkCount: 0, open: vi.fn(), rename: vi.fn(), duplicate: vi.fn(), copyLink: vi.fn(), moveToBoard: vi.fn(), delete: vi.fn(), ...p,
   };
 }
 const labels = (list: ReturnType<typeof rowActions>) => list.map((a) => (a.kind === "separator" ? "—" : a.label));
@@ -27,7 +27,7 @@ describe("row menu", () => {
   });
 
   it("keeps Move to board on a board with one group", () => {
-    const list = labels(rowActions(makeItem({ groupId: "g1" }), ctx({ groups: [groups[0]!] })));
+    const list = labels(rowActions(makeItem({ groupId: "g1" }), ctx({ moves: [groups[0]!] })));
     expect(list).toContain("Move to board…");
     expect(list).not.toContain("Move to group");
   });
@@ -37,12 +37,25 @@ describe("row menu", () => {
     expect(move?.kind === "groups" && move.groups.map((g) => [g.name, g.current])).toEqual([["This week", true], ["Next up", false]]);
   });
 
+  it("names the move after the sections on screen, and runs the one picked", () => {
+    const run = vi.fn();
+    const moves = [{ id: "v:st:w", name: "In Progress", color: "orange", current: true, run: vi.fn() }, { id: "v:st:d", name: "Done", color: "green", current: false, run }];
+    const move = rowActions(makeItem(), ctx({ moves, moveLabel: "Move to status" })).find((a) => a.kind === "groups");
+    expect(move?.label).toBe("Move to status");
+    if (move?.kind === "groups") move.groups[1]!.run();
+    expect(run).toHaveBeenCalledOnce();
+  });
+
   it("leaves out Move to group on a board with one group", () => {
-    expect(labels(rowActions(makeItem({ groupId: "g1" }), ctx({ groups: [groups[0]!] })))).not.toContain("Move to group");
+    expect(labels(rowActions(makeItem({ groupId: "g1" }), ctx({ moves: [groups[0]!] })))).not.toContain("Move to group");
   });
 
   it("gives a subitem Open, Rename, Copy link and Delete", () => {
     expect(labels(rowActions(makeItem({ parentId: "p" }), ctx()))).toEqual(["Open", "Rename", "Copy link", "—", "Delete"]);
+  });
+
+  it("gives several selected subitems Duplicate and Delete only: they stay with their parent", () => {
+    expect(labels(rowActions(makeItem({ parentId: "p" }), ctx({ bulkCount: 3 })))).toEqual(["Duplicate 3 subitems", "—", "Delete 3 subitems"]);
   });
 
   it("adds Move up and Move down when rows can be reordered, disabled where the row can't go", () => {
@@ -78,7 +91,7 @@ describe("row menu", () => {
   });
 
   it("moves the selection to a board directly on a board with one group", () => {
-    const list = rowActions(makeItem({ groupId: "g1" }), ctx({ bulkCount: 3, groups: [groups[0]!] }));
+    const list = rowActions(makeItem({ groupId: "g1" }), ctx({ bulkCount: 3, moves: [groups[0]!] }));
     expect(labels(list)).toEqual(["Move 3 items to board…", "Duplicate 3 items", "—", "Delete 3 items"]);
   });
 });

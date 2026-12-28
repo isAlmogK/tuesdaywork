@@ -66,9 +66,12 @@ export const files = pgTable("files", {
   name: text("name").notNull(),
   mime: text("mime").notNull(),
   size: integer("size").notNull(),
+  /** Where its current bytes are: files/{id} until files.updateText saves new ones under another key. */
   storageKey: text("storage_key").notNull().unique(),
   uploadedBy: text("uploaded_by").references(() => user.id, { onDelete: "set null" }),
   createdAt: createdAt(),
+  /** When its content was last saved (files.updateText); the upload time until then. */
+  updatedAt: updatedAt(),
   deletedAt: deletedAt(),
 }, (t) => [
   index("files_workspace_idx").on(t.accountId, t.workspaceId),
@@ -83,8 +86,9 @@ export const files = pgTable("files", {
 ]);
 
 /**
- * Keys of files whose rows are gone (a workspace, group or column deleted for good takes its files' rows with it), so
- * purgeFiles can still delete the bytes. Written only by the trigger in drizzle/0056; tuesday_app has no access.
+ * Keys no files row points at any more, so purgeFiles can still delete the bytes: the row is gone (a workspace, group or
+ * column deleted for good takes its files' rows with it) or has newer content. A key can come into use again (undo).
+ * Written only by the triggers in drizzle/0056 and 0060; tuesday_app has no access.
  */
 export const removedFiles = pgTable("removed_files", {
   storageKey: text("storage_key").primaryKey(),

@@ -32,7 +32,7 @@ import {
   RowDragContext, displayedIds, draggedIds, dropPositions, dropTarget, siblingIndex, type DropBar as Bar, type DropSpot,
   type RowDragApi, type Side,
 } from "./row-drag";
-import { itemsLabel, prune, selectRange, setMany, toggleOne } from "./selection";
+import { checkRow, extendTo, itemsLabel, prune, setItems, type SelectableRows } from "./selection";
 import { SummaryRow } from "./summary-row";
 
 /** The bulk bar's height and its gap above the panel's edge, with a little air. */
@@ -79,36 +79,35 @@ export function BoardTable({ sections, subitems, columns, subColumns, renameItem
     }),
     [sections, subitems, collapsed, expanded, groupBy, api.board.groups, api.itemColumns],
   );
-  // Selectable rows: the top-level items the view shows, in display order (Shift-click ranges over these), and each
+  // Selectable rows: the items and the subitems on screen, in display order (Shift-click ranges over these), and each
   // section's items (its checkbox selects them, folded or not).
-  const order = useMemo(
-    () => rows.flatMap((r) => (r.kind === "item" && r.depth === 0 && !isTempId(r.item.id) ? [r.item.id] : [])),
-    [rows],
-  );
+  const selectable = useMemo<SelectableRows>(() => {
+    const ids = (depth: 0 | 1) => rows.flatMap((r) => (r.kind === "item" && r.depth === depth && !isTempId(r.item.id) ? [r.item.id] : []));
+    return { items: ids(0), subitems: ids(1) };
+  }, [rows]);
   const sectionIds = useMemo(
     () => new Map(sections.map((s) => [s.group.id, s.items.filter((i) => !isTempId(i.id)).map((i) => i.id)])),
     [sections],
   );
-  // Callbacks read the latest selection and order from refs, so they stay the same and rows don't re-render.
+  // Callbacks read the latest selection and rows from refs, so they stay the same and rows don't re-render.
   const selectionRef = useRef(selection);
   selectionRef.current = selection;
-  const orderRef = useRef(order);
-  orderRef.current = order;
+  const selectableRef = useRef(selectable);
+  selectableRef.current = selectable;
   const onCheck = useCallback((itemId: string, range: boolean) => {
-    const current = selectionRef.current;
-    setSelection(range ? selectRange(current, orderRef.current, itemId) : toggleOne(current, itemId));
+    setSelection(checkRow(selectionRef.current, selectableRef.current, itemId, range));
   }, [setSelection]);
 
   // Rows that are gone (deleted, or a refresh without them) leave the selection.
   useEffect(() => {
     const current = selectionRef.current;
     if (current.ids.size === 0) return;
-    // Rows the view no longer shows (deleted, or hidden by a filter or a search) leave the selection: a bulk action
-    // must never reach a row that isn't on screen.
-    const shown = new Set([...sectionIds.values()].flat());
+    // Rows the view no longer shows (deleted, hidden by a filter or a search, or a folded parent's subitems) leave the
+    // selection: a bulk action must never reach a row that isn't on screen.
+    const shown = new Set([...[...sectionIds.values()].flat(), ...selectable.subitems]);
     const next = prune(current, shown);
     if (next !== current) setSelection(next);
-  }, [sectionIds, setSelection]);
+  }, [sectionIds, selectable, setSelection]);
 
   // After a bulk action the selection clears and the bar's buttons go, taking focus with them: the grid takes it back.
   const hadSelection = useRef(false);
@@ -329,10 +328,10 @@ export function BoardTable({ sections, subitems, columns, subColumns, renameItem
   const toggleExpand = useCallback((itemId: string) => setExpanded((s) => toggleIn(s, itemId)), []);
   const colCount = (row: Row) => (row.kind === "item" ? 1 + (row.depth === 0 ? columns.length : subColumns.length) : 1);
 
-  /** The item id of a selectable row (a saved top-level item), or null. */
+  /** The item id of a selectable row (a saved item or subitem), or null. */
   const selectableId = (rowKey: string): string | null => {
     const row = rows.find((r) => r.key === rowKey);
-    return row?.kind === "item" && row.depth === 0 && !isTempId(row.item.id) ? row.item.id : null;
+    return row?.kind === "item" && !isTempId(row.item.id) ? row.item.id : null;
   };
 
   // Arrow keys move, Enter edits (editors handle Esc themselves), x selects the active row, Shift+↑/↓ select as the
@@ -352,10 +351,7 @@ export function BoardTable({ sections, subitems, columns, subColumns, renameItem
       if (!next) return;
       if (event.shiftKey && cursor && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
         const ids = [selectableId(cursor.rowKey), selectableId(next.rowKey)].filter((id): id is string => id !== null);
-        if (ids.length) {
-          const extended = setMany(selection, ids, true);
-          setSelection(extended.anchor === null ? { ...extended, anchor: ids[0]! } : extended);
-        }
+        setSelection(extendTo(selection, selectable, ids));
       }
       setCursor(next);
       const index = rows.findIndex((r) => r.key === next.rowKey);
@@ -367,7 +363,7 @@ export function BoardTable({ sections, subitems, columns, subColumns, renameItem
       const id = selectableId(cursor.rowKey);
       if (!id) return;
       event.preventDefault();
-      setSelection(toggleOne(selection, id));
+      setSelection(checkRow(selection, selectable, id, false));
     } else if (event.key === "Escape") {
       if (selection.ids.size > 0) clearSelection();
       else setCursor(null);
@@ -397,7 +393,7 @@ export function BoardTable({ sections, subitems, columns, subColumns, renameItem
                 if (anchor) void api.moveGroup(row.group.id, anchor);
               },
             }}
-            onCheck={() => setSelection(setMany(selection, sectionIds.get(row.group.id) ?? [], checked !== true))}
+            onCheck={() => setSelection(setItems(selection, selectable, sectionIds.get(row.group.id) ?? [], checked !== true))}
             onToggle={() => toggleGroup(row.group.id)}
           />
         );
@@ -409,7 +405,12 @@ export function BoardTable({ sections, subitems, columns, subColumns, renameItem
             dimmed={dimmed.has(row.item.id)} onCheck={onCheck} onToggleExpand={toggleExpand}
           />
         ) : (
-          <SubitemBlock><ItemRow row={row} columns={subColumns} template={subLayout.template} grid={grid} checked={false} onCheck={onCheck} onToggleExpand={toggleExpand} /></SubitemBlock>
+          <SubitemBlock>
+            <ItemRow
+              row={row} columns={subColumns} template={subLayout.template} grid={grid} checked={selection.ids.has(row.item.id)}
+              onCheck={onCheck} onToggleExpand={toggleExpand}
+            />
+          </SubitemBlock>
         );
       case "subitem-header":
         return <SubitemBlock><HeaderRow scope="subitem" columns={subColumns} template={subLayout.template} accent={row.group.color} /></SubitemBlock>;

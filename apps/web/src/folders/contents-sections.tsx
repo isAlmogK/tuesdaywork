@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { relativeTime } from "@/board/panel/update-format";
 import { AppearanceSquare } from "@/components/appearance/appearance-square";
+import { FileLink } from "@/files/file-link";
 import { formatSize } from "@/files/upload";
 import type { BoardSummary, FolderContents } from "@/lib/types";
 import { StatusBar } from "./status-bar";
@@ -65,11 +66,11 @@ export function ContentsSections({ boards, folders, docs, files }: Pick<FolderCo
       <Section title="Files" count={files.length}>
         {files.map((f) => (
           <li key={f.id}>
-            <a href={f.downloadPath} className={ROW}>
+            <FileLink fileId={f.id} className={ROW}>
               <PaperclipIcon />
               <span className="min-w-0 flex-1 truncate">{f.name}</span>
               <span className="text-xs text-muted-foreground">{formatSize(f.size)}</span>
-            </a>
+            </FileLink>
           </li>
         ))}
       </Section>

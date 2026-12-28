@@ -37,7 +37,9 @@ export interface SubmitMeta {
 export type SubmitResult =
   | { ok: true; afterSubmit: AfterSubmit }
   | { ok: false; reason: "unavailable" | "sign_in" | "error" }
-  /** Only for a trusted submission: a public one over a limit looks sent instead. */
+  /** Turnstile refused the check. Told to the person, since real people fail it too (a blocker, or a check still running). */
+  | { ok: false; reason: "check" }
+  /** Over a limit. Told to the person, since real people reach one too (several tries, or a busy or attacked form). */
   | { ok: false; reason: "limited" }
   | { ok: false; reason: "invalid"; fields: Record<string, string> };
 export interface SubmitOptions { onJobsQueued?(accountId: string, count: number): void }
@@ -116,8 +118,8 @@ export function checkFormAnswers(questions: FormQuestion[], cols: FormColumnRow[
 }
 
 /**
- * Why a submission was dropped, as a warning so it shows in the host's logs (a dropped one looks sent to the person, so
- * this is the only trace of it). Never the answers.
+ * Why a submission was dropped, as a warning so it shows in the host's logs (most dropped ones look sent to the person,
+ * so this is the only trace of them). Never the answers.
  */
 const dropped = (formId: string, why: string) => console.warn(`[tuesday] form ${formId}: submission dropped (${why})`);
 
@@ -181,9 +183,9 @@ async function save(deps: SubmitDeps, loaded: LoadedForm, checked: Checked, subm
 }
 
 /**
- * A public submission: find the form by token, check access, run the spam checks (a failed check looks sent and saves
- * nothing), check the answers, then save. Never throws. With meta.trusted (server code only), the spam checks are skipped,
- * the limit counts by person, and reaching a limit answers "limited".
+ * A public submission: find the form by token, check access, run the spam checks, check the answers, then save. A failed
+ * spam check saves nothing. The honeypot and fill time look sent; a limit answers "limited" and Turnstile "check". Never
+ * throws. With meta.trusted (server code only), the spam checks are skipped and the limit counts by person.
  */
 export async function submitForm(
   deps: SubmitDeps, token: string, answers: Record<string, unknown>, uploads: FormUpload[], meta: SubmitMeta, opts: SubmitOptions = {},
@@ -217,13 +219,13 @@ export async function submitForm(
     const submissionId = await admit(deps, accountId, form.id, limit, now);
     if (!submissionId) {
       dropped(form.id, "rate limit");
-      return trusted ? { ok: false, reason: "limited" } : looksSent;
+      return { ok: false, reason: "limited" };
     }
     if (deps.turnstile && !trusted) {
       try {
         if (!(await deps.turnstile.verify(meta.turnstileToken ?? "", meta.ip))) {
-          dropped(form.id, "turnstile");
-          return looksSent;
+          dropped(form.id, meta.turnstileToken ? "turnstile, token refused" : "turnstile, no token");
+          return { ok: false, reason: "check" };
         }
       } catch (err) {
         console.error("[tuesday] checking a form's Turnstile token failed", form.id, err instanceof Error ? err.message : String(err));

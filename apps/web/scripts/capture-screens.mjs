@@ -336,6 +336,12 @@ async function capture() {
     focus.files = { tab: await measure(page, [panel().getByRole("tab", { name: "Files" }), panel().getByText("press-release-draft.md").first()], 24) };
     await save("files", await page.screenshot());
 
+    // The press release open in the file viewer, over the board (?file= opens it from any page).
+    await panel().getByText("press-release-draft.md").first().click();
+    await page.getByRole("dialog", { name: "press-release-draft.md" }).getByText("Add a quote from a beta reader").waitFor();
+    await settle(page);
+    await save("file-viewer", await page.screenshot());
+
     await page.goto(`${BASE}/my-work`);
     await page.getByRole("heading", { name: "My Work" }).first().waitFor();
     await settle(page);

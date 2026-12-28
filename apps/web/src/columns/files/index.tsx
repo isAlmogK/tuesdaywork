@@ -4,6 +4,7 @@ import { FileIcon, XIcon } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { DropZone, UploadButton } from "@/files/drop-zone";
+import { FileLink } from "@/files/file-link";
 import { isImage } from "@/files/upload";
 import type { FileInfo } from "@/lib/types";
 import { PopoverEditor } from "../shared/popover-editor";
@@ -12,8 +13,8 @@ import { cellFiles } from "./value";
 
 function FileChip({ file }: { file: FileInfo }) {
   return (
-    <a
-      href={file.downloadPath}
+    <FileLink
+      fileId={file.id}
       title={file.name}
       onClick={(e) => e.stopPropagation()}
       className="flex h-6 min-w-0 shrink-0 items-center gap-1 rounded border px-1 text-xs hover:bg-muted"
@@ -22,7 +23,7 @@ function FileChip({ file }: { file: FileInfo }) {
         ? <img src={`${file.downloadPath}?inline=1`} alt="" className="size-5 rounded object-cover" />
         : <FileIcon className="size-3.5 shrink-0 text-muted-foreground" />}
       <span className="max-w-32 truncate">{file.name}</span>
-    </a>
+    </FileLink>
   );
 }
 

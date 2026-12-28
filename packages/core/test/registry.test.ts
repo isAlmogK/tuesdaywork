@@ -18,7 +18,7 @@ const EXPECTED = [
   "folders.create", "folders.update", "folders.delete", "folders.list",
   "docs.create", "docs.get", "docs.list", "docs.update", "docs.delete", "docs.links",
   "locations.search",
-  "files.create", "files.upload", "files.list", "files.get", "files.delete", "folders.get",
+  "files.create", "files.updateText", "files.upload", "files.list", "files.get", "files.getText", "files.delete", "folders.get",
   "import.upload", "import.start", "import.status", "import.step", "import.run",
   "automations.list", "automations.get", "automations.create", "automations.update", "automations.setEnabled", "automations.delete", "automations.runs", "automations.createSenderItem", "automations.checkMail",
   "forms.list", "forms.get", "forms.create", "forms.update", "forms.publish", "forms.addQuestion", "forms.delete", "forms.regenerateToken",

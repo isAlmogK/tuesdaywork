@@ -141,9 +141,11 @@ test("a dropped submission is logged as a warning with the form and the reason, 
   }
 });
 
-test("at most 5 a minute per IP and 100 an hour per form, counted in Postgres", async () => {
+test("at most 5 a minute per IP and 100 an hour per form, counted in Postgres; one over a limit is told, not thanked", async () => {
   const { a, form, valid, meta, submit, itemsOf, tick } = await setup();
-  for (let i = 0; i < 6; i++) expect(await submit(valid(`Lead ${i}`))).toMatchObject({ ok: true });
+  const limited = { ok: false, reason: "limited" };
+  for (let i = 0; i < 5; i++) expect(await submit(valid(`Lead ${i}`))).toMatchObject({ ok: true });
+  expect(await submit(valid("Lead 5"))).toEqual(limited);
   expect(await itemsOf()).toHaveLength(5);
   expect(await submit(valid("Other IP"), [], meta({ ip: "198.51.100.1" }))).toMatchObject({ ok: true });
   expect(await itemsOf()).toHaveLength(6);
@@ -151,7 +153,7 @@ test("at most 5 a minute per IP and 100 an hour per form, counted in Postgres", 
   expect(await submit(valid("A minute later"))).toMatchObject({ ok: true });
   expect(await itemsOf()).toHaveLength(7);
   await db.insert(formSubmissions).values(Array.from({ length: 100 }, () => ({ accountId: a.accountId, formId: form.id, ipHash: "x", createdAt: new Date() })));
-  expect(await submit(valid("Over the hour"), [], meta({ ip: "198.51.100.2" }))).toMatchObject({ ok: true });
+  expect(await submit(valid("Over the hour"), [], meta({ ip: "198.51.100.2" }))).toEqual(limited);
   expect(await itemsOf()).toHaveLength(7);
 });
 
@@ -163,12 +165,28 @@ test("Turnstile, when set up, must pass; when Cloudflare can't be asked the pers
     if (answer instanceof Error) throw answer;
     return answer;
   } } });
-  expect(await submit(valid("Bot"), [], meta({ turnstileToken: "bad" }), verifier(false))).toMatchObject({ ok: true });
+  expect(await submit(valid("Refused"), [], meta({ turnstileToken: "bad" }), verifier(false))).toEqual({ ok: false, reason: "check" });
   expect(await itemsOf()).toEqual([]);
   expect(await submit(valid("Down"), [], meta({ turnstileToken: "tok" }), verifier(new Error("ECONNRESET")))).toEqual({ ok: false, reason: "error" });
   expect(await submit(valid("Human"), [], meta({ turnstileToken: "good" }), verifier(true))).toMatchObject({ ok: true });
   expect((await itemsOf()).map((i) => i.name)).toEqual(["Human"]);
   expect(seen).toEqual([["bad", "203.0.113.7"], ["tok", "203.0.113.7"], ["good", "203.0.113.7"]]);
+});
+
+test("a failed Turnstile check is logged with whether the page sent a token, never the answers", async () => {
+  const { form, deps, valid, meta, submit } = await setup();
+  const refuse: SubmitDeps = { ...deps, turnstile: { verify: async () => false } };
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+  try {
+    expect(await submit(valid("Secret Lead"), [], meta({ turnstileToken: null }), refuse)).toEqual({ ok: false, reason: "check" });
+    expect(await submit(valid("Secret Lead"), [], meta({ turnstileToken: "bad" }), refuse)).toEqual({ ok: false, reason: "check" });
+    expect(warn.mock.calls).toEqual([
+      [`[tuesday] form ${form.id}: submission dropped (turnstile, no token)`],
+      [`[tuesday] form ${form.id}: submission dropped (turnstile, token refused)`],
+    ]);
+  } finally {
+    warn.mockRestore();
+  }
 });
 
 test("team forms need a session in the form's team; closed forms and departed creators are unavailable", async () => {

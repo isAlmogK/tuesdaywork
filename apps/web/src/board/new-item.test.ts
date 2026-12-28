@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { makeColumn, makeGroup } from "@/test/fixtures";
-import { NEW_ITEM_NAME, addRowAction, firstGroupId, newItemTarget } from "./new-item";
+import { NEW_ITEM_NAME, addRowAction, createPlace, firstGroupId, newItemTarget } from "./new-item";
 import type { Section } from "./view/group-by";
 
 test("New item goes to the group with the lowest position", () => {
@@ -41,4 +41,10 @@ test("the add row: Enter adds and stays open, blur keeps typed text, Esc cancels
   expect(addRowAction("Write brief", "escape")).toEqual({ kind: "cancel" });
   expect(addRowAction("   ", "enter")).toEqual({ kind: "none" });
   expect(addRowAction("", "blur")).toEqual({ kind: "none" });
+});
+
+test("a new item is sent to its group and a new subitem to its parent, both with their values", () => {
+  expect(createPlace({ groupId: "g1", values: { st: "d" } })).toEqual({ groupId: "g1", values: { st: "d" } });
+  expect(createPlace({ groupId: "g1", parentId: "p", values: { st: "d" } })).toEqual({ parentId: "p", values: { st: "d" } });
+  expect(createPlace({ groupId: "g1", parentId: "p" })).toEqual({ parentId: "p" });
 });

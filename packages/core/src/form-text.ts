@@ -92,6 +92,13 @@ export const RATE_UPLOADS_PER_FORM_PER_HOUR = 500;
 
 export const FORM_CLOSED = "This form isn't accepting answers";
 export const FORM_SAVE_FAILED = "Something went wrong. Please try again.";
+/** The submission is over the limit for one address or for the form. Nothing was saved, and the page keeps the answers. */
+export const FORM_LIMITED = "This form is getting too many answers right now, so yours weren't sent. Keep this page open and try again later.";
+/** The bot check gave no token in time, so nothing was sent. Reloading empties the form, so it says to copy answers first. */
+export const FORM_CHECK_BLOCKED =
+  "The check that you're a person hasn't passed, so nothing was sent. Tick its box if you see one, then try again. If you don't see one, copy your answers, turn off any content blocker for this page and reload it.";
+/** Cloudflare refused the bot check, or the page sent none. Nothing was saved, and the page starts a new check. */
+export const FORM_CHECK_FAILED = "We couldn't check that you're a person, so nothing was sent. Wait for the new check to pass, then try again.";
 export const FORM_CREATOR_LEFT = "The person who made this form left the team";
 export const REQUIRED_ANSWER = "Please answer this question.";
 /** A Phone value: digits, spaces, +, -, (, ), dots, then an optional extension ("ext 2", "x3", "#204"). */

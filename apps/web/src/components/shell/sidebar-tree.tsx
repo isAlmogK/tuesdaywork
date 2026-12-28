@@ -19,6 +19,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { FileLink } from "@/files/file-link";
 import type { SidebarBoard, SidebarDoc, SidebarFile } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { uiCall } from "@/server/ui-call";
@@ -338,10 +339,10 @@ export function DocsAndFiles({ docs, files }: { docs: SidebarDoc[]; files: Sideb
       })}
       {files.map((f) => (
         <li key={f.id}>
-          <a href={f.downloadPath} title={`Download ${f.name}`} className={cn(ROW, LEAF)}>
+          <FileLink fileId={f.id} title={f.name} className={cn(ROW, LEAF)}>
             <span className={LEAF_ICON}><PaperclipIcon /></span>
             <span className="truncate">{f.name}</span>
-          </a>
+          </FileLink>
         </li>
       ))}
     </>

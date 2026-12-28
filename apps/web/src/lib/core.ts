@@ -2,7 +2,7 @@ import { attachDatabasePool } from "@vercel/functions";
 import { after } from "next/server";
 import {
   admitFormUpload, anthropicProvider, BROWSER_UPLOAD_PURPOSES, createAuth, createDb, createEventBus, createGoogleApi, deleteTeam, deleteUser, describeUnsubscribe, nominatimGeocoder,
-  planMessage, plansFromEnv, publicForm, requestInvoice, roleFromMemberRole, runAction, runHourly, runJobs, signFormStart, signUnsubscribe, signUpload, signupFromEnv, storageFromEnv, submitForm,
+  openFile as openStoredFile, planMessage, plansFromEnv, publicForm, requestInvoice, roleFromMemberRole, runAction, runHourly, runJobs, signFormStart, signUnsubscribe, signUpload, signupFromEnv, storageFromEnv, submitForm,
   turnstileVerifier, unsubscribeWithToken, verifyUpload,
 } from "@tuesday/core";
 import type {
@@ -216,6 +216,9 @@ export async function call<N extends ActionName>(caller: Caller, name: N, input:
   if (queued > 0) kickJobs(caller.accountId);
   return result as ActionOutput<N>;
 }
+
+/** A file and where its current bytes are, after files.get's checks. The key is for this server only. */
+export const openFile = (caller: Caller, fileId: string) => openStoredFile(deps, { accountId: caller.accountId, actor: caller.actor }, fileId);
 
 /** Upload tokens for the start → PUT → finish flow, signed with the auth secret. */
 export const signUploadToken = (claims: UploadClaims) => signUpload(formSecret, claims);

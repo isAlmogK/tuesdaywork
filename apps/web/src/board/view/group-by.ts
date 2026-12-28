@@ -78,7 +78,7 @@ function virtualGroup(boardId: string, column: Column, key: string, name: string
 }
 
 /** Sentence case after "No": "Status" becomes "status", but an acronym such as "API key" stays as it is. */
-function lowerFirst(title: string): string {
+export function lowerFirst(title: string): string {
   return /^[A-Z][a-z]/.test(title) ? title[0]!.toLowerCase() + title.slice(1) : title;
 }
 
@@ -161,6 +161,31 @@ function dateSections(items: Item[], boardId: string, column: Column, bucket: Da
     })),
     emptySection(boardId, column, keys.length, none),
   ];
+}
+
+/** A place a move menu offers: a section on screen, and what moving there changes. */
+export interface MoveOption { id: string; name: string; color: string; target: MoveTarget }
+
+/**
+ * What "Move to" offers: the sections the view shows, so a move always lands where the person can see it. Grouped by a
+ * column items can't move between (people, dropdown, dates) there are none.
+ */
+export function moveOptions(groupBy: GroupBy, board: BoardShape, columns: Column[]): MoveOption[] {
+  if (!canMoveItems(groupBy, columns)) return [];
+  const column = groupBy.kind === "column" ? columns.find((c) => c.id === groupBy.columnId) : undefined;
+  const sections = column ? labelSections([], board.id, column) : boardSections([], board);
+  return sections.flatMap((section) => {
+    const target = moveTarget(groupBy, section, columns);
+    return target ? [{ id: section.group.id, name: section.group.name, color: section.group.color, target }] : [];
+  });
+}
+
+/** Whether the item is already there. A label that no longer exists counts as none, as its section shows it. */
+export function isAtTarget(item: Item, target: MoveTarget, columns: Column[]): boolean {
+  if (target.kind === "group") return item.groupId === target.groupId;
+  const value = item.values[target.columnId];
+  const known = readLabels(columns.find((c) => c.id === target.columnId)?.settings ?? {}).some((l) => l.id === value);
+  return (known ? value : null) === target.value;
 }
 
 export interface SectionInput {

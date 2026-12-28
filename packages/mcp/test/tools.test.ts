@@ -127,6 +127,9 @@ test("every tool works end to end", async () => {
   const upload = await call("files_upload", { docId: doc.id, name: "notes.txt", contentBase64: Buffer.from("hello").toString("base64") });
   await call("files_list", { docId: doc.id });
   await call("files_get", { fileId: upload.file.id });
+  const plan = await call("files_upload", { docId: doc.id, name: "plan.md", contentBase64: Buffer.from("# Plan").toString("base64") });
+  await call("files_updateText", { fileId: plan.file.id, text: "# New plan" });
+  expect((await call("files_getText", { fileId: plan.file.id })).text).toBe("# New plan");
   await call("folders_get", { folderId: folder.id });
   await call("files_delete", { fileId: upload.file.id, confirm: true });
   const imported = await call("import_start", { description: { workspaceId: ws.id, name: "Imported", groups: [{ name: "Todo" }], items: [{ group: "Todo", name: "One" }] } });

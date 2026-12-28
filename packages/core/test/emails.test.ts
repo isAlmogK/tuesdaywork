@@ -1,6 +1,7 @@
 import { asc, eq } from "drizzle-orm";
 import { beforeEach, expect, test } from "vitest";
 import { runJobs } from "../src/automations/runner.ts";
+import { files } from "../src/db/schema/docs.ts";
 import { emailMessages, mailboxes } from "../src/db/schema/mail.ts";
 import { activity } from "../src/db/schema/work.ts";
 import { composeBody, replySubject } from "../src/mailbox/send.ts";
@@ -67,6 +68,11 @@ test("emails.list gives the item's threads, the board's mailboxes and the addres
   expect((await a.call("emails.list", { itemId: sam.id })).threads).toHaveLength(1);
   // An email's attachment stays with the email.
   await expect(a.call("files.delete", { fileId: out.threads[0]!.messages[0]!.files[0]!.id })).rejects.toMatchObject({ code: "invalid" });
+  // A Markdown one can be read but not edited.
+  const attached = out.threads[0]!.messages[0]!.files[0]!.id;
+  await db.update(files).set({ name: "quote.md", mime: "text/markdown" }).where(eq(files.id, attached));
+  expect(await a.call("files.getText", { fileId: attached })).toMatchObject({ editable: false });
+  await expect(a.call("files.updateText", { fileId: attached, text: "x" })).rejects.toMatchObject({ code: "invalid" });
   const other = await a.call("boards.create", { workspaceId: ws.id, name: "No mailbox here" });
   const lone = await a.call("items.create", { boardId: other.id, name: "Lone" });
   expect(await a.call("emails.list", { itemId: lone.id })).toEqual({ mailboxes: [], addresses: [], threads: [] });

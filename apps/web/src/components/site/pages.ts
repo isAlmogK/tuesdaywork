@@ -5,8 +5,8 @@ import { CASE_STUDY_PATH } from "@/lib/site-paths";
  * pages' "Last updated" line read it: change a page's words, change its date here.
  */
 export const PAGES: readonly { path: string; updated: string }[] = [
-  // Prices in US dollars and the agent Coming soon.
-  { path: "/", updated: "2026-12-17" },
+  // The file viewer in What's in the box.
+  { path: "/", updated: "2026-12-28" },
   { path: "/contact", updated: "2026-12-16" },
   // The legal pages for the launch.
   { path: "/privacy", updated: "2026-12-17" },

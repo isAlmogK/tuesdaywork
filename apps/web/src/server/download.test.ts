@@ -1,11 +1,13 @@
 import { expect, test } from "vitest";
-import { contentDisposition, isInlineImage } from "./download";
+import { contentDisposition, inlineType } from "./download";
 
-test("only safe image types show inline", () => {
-  expect(isInlineImage("image/png")).toBe(true);
-  expect(isInlineImage("IMAGE/JPEG")).toBe(true);
-  expect(isInlineImage("image/svg+xml")).toBe(false);
-  expect(isInlineImage("text/html")).toBe(false);
+test("only safe images and PDFs show inline", () => {
+  const type = (mime: string, name = "a") => inlineType({ mime, name });
+  expect(type("image/png")).toBe("image/png");
+  expect(type("IMAGE/JPEG")).toBe("image/jpeg");
+  expect(type("application/pdf")).toBe("application/pdf");
+  expect(type("application/octet-stream", "a.pdf")).toBe("application/pdf");
+  for (const mime of ["image/svg+xml", "text/html", "text/markdown", "text/plain", "application/octet-stream"]) expect(type(mime), mime).toBeNull();
 });
 
 test("Content-Disposition carries an ASCII fallback and the UTF-8 name", () => {

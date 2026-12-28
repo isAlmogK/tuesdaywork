@@ -33,7 +33,7 @@ export type ImportStatus = ActionOutput<"import.step">;
 export interface SidebarBoard { id: string; name: string; icon: string; color: string; folderId: string | null; position: number; createdAt: string }
 export interface SidebarFolder { id: string; name: string; icon: string; color: string; parentId: string | null; position: number; createdAt: string }
 export interface SidebarDoc { id: string; title: string; folderId: string | null }
-export interface SidebarFile { id: string; name: string; folderId: string | null; downloadPath: string }
+export interface SidebarFile { id: string; name: string; folderId: string | null }
 export interface SidebarWorkspace {
   id: string; name: string; icon: string; color: string;
   /** The team's shared workspace order (workspace-order.ts). */

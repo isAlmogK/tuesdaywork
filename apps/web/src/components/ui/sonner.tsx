@@ -38,7 +38,8 @@ const Toaster = ({ ...props }: ToasterProps) => {
       }
       toastOptions={{
         classNames: {
-          toast: "cn-toast",
+          // An open dialog turns off clicks on everything outside it; a message's Undo must still work.
+          toast: "cn-toast pointer-events-auto",
         },
       }}
       {...props}

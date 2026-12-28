@@ -1,7 +1,14 @@
-// SVG can carry scripts, so it is never shown inline; everything else downloads as an attachment.
-const INLINE_IMAGES = new Set(["image/png", "image/jpeg", "image/gif", "image/webp", "image/avif"]);
+import { fileKind } from "@tuesday/core/file-kind";
 
-export const isInlineImage = (mime: string) => INLINE_IMAGES.has(mime.toLowerCase());
+/**
+ * The content type for showing a file inline, or null when it only downloads. Images and PDFs: HTML and SVG can carry
+ * scripts, and text is shown by the app itself.
+ */
+export function inlineType(file: { mime: string; name: string }): string | null {
+  const kind = fileKind(file.mime, file.name);
+  if (kind === "pdf") return "application/pdf";
+  return kind === "image" ? file.mime.trim().toLowerCase() : null;
+}
 
 /** RFC 6266: an ASCII fallback name plus the UTF-8 name (RFC 5987). */
 export function contentDisposition(name: string, inline: boolean): string {

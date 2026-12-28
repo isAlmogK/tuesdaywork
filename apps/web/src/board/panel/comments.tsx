@@ -11,6 +11,7 @@ import { displayName, personColor } from "@/columns/people/value";
 import { labelStyle } from "@/columns/shared/label-colors";
 import { Markdown } from "@/components/markdown";
 import { DropZone } from "@/files/drop-zone";
+import { FileLink } from "@/files/file-link";
 import { formatSize, uploadFile } from "@/files/upload";
 import type { Comment, FileInfo, Member } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -95,7 +96,7 @@ function Update({ comment: c, members }: { comment: Comment; members: Member[] }
   );
 }
 
-/** A posted update's files: images as thumbnails that open in a new tab, then other files as chips that download. */
+/** A posted update's files: images as thumbnails, then other files as chips. Each opens in the file viewer. */
 export function Attachments({ files }: { files: FileInfo[] }) {
   const { images, others } = splitAttachments(files);
   return (
@@ -103,9 +104,9 @@ export function Attachments({ files }: { files: FileInfo[] }) {
       {images.length ? (
         <div className="flex flex-wrap gap-2">
           {images.map((f) => (
-            <a key={f.id} href={`${f.downloadPath}?inline=1`} target="_blank" rel="noreferrer" title={f.name} className="block rounded-md">
+            <FileLink key={f.id} fileId={f.id} title={f.name} className="block rounded-md">
               <img src={`${f.downloadPath}?inline=1`} alt={f.name} className="max-h-40 max-w-full rounded-md border object-contain" />
-            </a>
+            </FileLink>
           ))}
         </div>
       ) : null}
@@ -113,11 +114,11 @@ export function Attachments({ files }: { files: FileInfo[] }) {
         <ul className="flex flex-wrap gap-2">
           {others.map((f) => (
             <li key={f.id} className="min-w-0 max-w-full">
-              <a href={f.downloadPath} title={f.name} className="flex h-8 min-w-0 items-center gap-1.5 rounded-md border px-2 text-xs hover:bg-muted pointer-coarse:h-11">
+              <FileLink fileId={f.id} title={f.name} className="flex h-8 min-w-0 items-center gap-1.5 rounded-md border px-2 text-xs hover:bg-muted pointer-coarse:h-11">
                 <FileIcon className="size-4 shrink-0 text-muted-foreground" />
                 <span className="truncate">{f.name}</span>
                 <span className="shrink-0 tabular-nums text-muted-foreground">{formatSize(f.size)}</span>
-              </a>
+              </FileLink>
             </li>
           ))}
         </ul>

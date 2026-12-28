@@ -15,8 +15,8 @@ test("nests folders, docs and files; anything whose folder is missing goes to th
       { id: "d4", title: "Lost", folderId: "gone" },
     ],
     files: [
-      { id: "f1", name: "a.pdf", folderId: "a", downloadPath: "/api/files/f1" },
-      { id: "f2", name: "b.png", folderId: null, downloadPath: "/api/files/f2" },
+      { id: "f1", name: "a.pdf", folderId: "a" },
+      { id: "f2", name: "b.png", folderId: null },
     ],
   });
   expect(tree.folders.map((f) => f.name)).toEqual(["Plans", "Notes"]);

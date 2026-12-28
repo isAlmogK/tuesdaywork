@@ -1,8 +1,8 @@
 "use client";
 
 import type { PublicForm } from "@tuesday/core";
-import { type AfterSubmit, FORM_SAVE_FAILED, STARTED_FIELD } from "@tuesday/core/form-text";
-import { type FormEvent, useEffect, useState } from "react";
+import { type AfterSubmit, FORM_CHECK_BLOCKED, FORM_SAVE_FAILED, STARTED_FIELD } from "@tuesday/core/form-text";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { solidLabelStyle } from "@/columns/shared/label-colors";
 import { Markdown } from "@/components/markdown";
 import { Button } from "@/components/ui/button";
@@ -13,6 +13,7 @@ import { Honeypot } from "./honeypot";
 import { isFramed, leaveForm } from "./embed";
 import { clientErrors, fieldName, inputFor, parseSubmission } from "./render";
 import { Turnstile } from "./turnstile";
+import { addToken } from "./turnstile-token";
 
 type Sent = { kind: "sent"; text: string; redirect: { url: string; seconds: number } | null };
 type State = { kind: "filling"; errors: Record<string, string>; message: string | null; sending: boolean } | Sent;
@@ -44,6 +45,11 @@ export function PublicFormView({ form, started, turnstileSiteKey, preview = null
   const [state, setState] = useState<State>(FILLING);
   // A Turnstile check works once: a refused submission starts a new one.
   const [attempt, setAttempt] = useState(0);
+  const captcha = useRef("");
+  const newCheck = () => {
+    captcha.current = "";
+    setAttempt((n) => n + 1);
+  };
 
   // A redirect with a delay shows the message first, then goes to the link.
   useEffect(() => {
@@ -60,6 +66,10 @@ export function PublicFormView({ form, started, turnstileSiteKey, preview = null
     if (Object.keys(errors).length > 0) return setState({ kind: "filling", errors, message: CHECK_ANSWERS, sending: false });
     if (preview) return setState(sentState(preview));
     setState({ kind: "filling", errors: {}, message: null, sending: true });
+    // A submission without a passed check is refused, so nothing is sent before it passes. The check stays as it is: the
+    // person may be about to tick its box.
+    const blocked = () => setState({ kind: "filling", errors: {}, message: FORM_CHECK_BLOCKED, sending: false });
+    if (turnstileSiteKey && !(await addToken(data, () => captcha.current))) return blocked();
     // Files go to storage first; the submission then carries each upload's token in the file's place.
     for (const q of form.questions) {
       if (inputFor(q) !== "files") continue;
@@ -72,17 +82,19 @@ export function PublicFormView({ form, started, turnstileSiteKey, preview = null
         data.append(name, sent.data.upload);
       }
     }
+    // A long upload can outlast the check, which then runs again.
+    if (turnstileSiteKey && !(await addToken(data, () => captcha.current))) return blocked();
     let reply: Reply;
     try {
       const res = await fetch(`/api/forms/${encodeURIComponent(form.token)}`, { method: "POST", body: data });
       reply = (await res.json()) as Reply;
     } catch {
       // The server may have used the check already, so a retry needs a new one.
-      setAttempt((n) => n + 1);
+      newCheck();
       return setState({ kind: "filling", errors: {}, message: FORM_SAVE_FAILED, sending: false });
     }
     if (!reply.ok) {
-      setAttempt((n) => n + 1);
+      newCheck();
       return setState({ kind: "filling", errors: reply.details?.fields ?? {}, message: reply.message, sending: false });
     }
     const after = sentText ? { ...reply.data.afterSubmit, text: sentText } : reply.data.afterSubmit;
@@ -123,7 +135,7 @@ export function PublicFormView({ form, started, turnstileSiteKey, preview = null
       <Honeypot />
       <FormFields questions={form.questions} errors={state.errors} idPrefix={idPrefix} />
       {turnstileSiteKey && !preview ? (
-        <Turnstile key={attempt} siteKey={turnstileSiteKey} />
+        <Turnstile key={attempt} siteKey={turnstileSiteKey} onToken={(t) => { captcha.current = t; }} />
       ) : null}
       {state.message ? <p role="alert" className="text-sm text-destructive">{state.message}</p> : null}
       {/* 44px tall on touch screens. */}

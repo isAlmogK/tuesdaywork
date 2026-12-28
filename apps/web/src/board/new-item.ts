@@ -34,6 +34,11 @@ export function newItemTarget(
   return typeof section.value === "string" ? { groupId, values: { [column.id]: section.value } } : { groupId };
 }
 
+/** Where items.create puts a new row, with its values: a subitem goes to its parent (core puts it in the parent's group). */
+export function createPlace({ groupId, parentId, values }: NewItemTarget & { parentId?: string }) {
+  return { ...(parentId ? { parentId } : { groupId }), ...(values ? { values } : {}) };
+}
+
 export type AddRowAction = { kind: "create"; name: string; keepOpen: boolean } | { kind: "cancel" } | { kind: "none" };
 
 /** The add row's keys: Enter adds and stays open for the next, blur keeps what was typed, Esc cancels. */

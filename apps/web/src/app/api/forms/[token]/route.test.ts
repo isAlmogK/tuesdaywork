@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { FORM_CHECK_FAILED, FORM_LIMITED } from "@tuesday/core/form-text";
 import { NextRequest } from "next/server";
 import { beforeEach, expect, test, vi } from "vitest";
 import { fieldName } from "@/forms/render";
@@ -52,6 +53,20 @@ test("the same upload token twice in one submission is passed on once", async ()
   expect(res.status).toBe(200);
   const uploads = vi.mocked(submitPublicForm).mock.calls[0][2];
   expect(uploads.map((u) => u.name)).toEqual(["a.txt", "b.txt"]);
+});
+
+test("a failed check that you're a person is an error the page shows, not a success", async () => {
+  vi.mocked(submitPublicForm).mockResolvedValueOnce({ ok: false, reason: "check" });
+  const res = await post("form-1");
+  expect(res.status).toBe(400);
+  expect(await res.json()).toMatchObject({ ok: false, message: FORM_CHECK_FAILED });
+});
+
+test("a submission over a limit is an error the page shows, not a success", async () => {
+  vi.mocked(submitPublicForm).mockResolvedValueOnce({ ok: false, reason: "limited" });
+  const res = await post("form-1");
+  expect(res.status).toBe(429);
+  expect(await res.json()).toEqual({ ok: false, code: "rate_limited", message: FORM_LIMITED });
 });
 
 test("nothing a browser sends makes a public submission trusted: fields, headers or the parsed answers", async () => {

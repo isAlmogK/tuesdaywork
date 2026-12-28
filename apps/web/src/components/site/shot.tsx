@@ -7,6 +7,7 @@ import kanbanShot from "../../../public/site/kanban.webp";
 import subitemsShot from "../../../public/site/subitems.webp";
 import itemShot from "../../../public/site/item.webp";
 import activityShot from "../../../public/site/activity.webp";
+import fileViewerShot from "../../../public/site/file-viewer.webp";
 import filesShot from "../../../public/site/files.webp";
 import myWorkShot from "../../../public/site/my-work.webp";
 import inboxShot from "../../../public/site/inbox.webp";
@@ -41,6 +42,7 @@ export const SHOTS = {
   item: { src: itemShot.src, width: 2560, height: 2048 },
   activity: { src: activityShot.src, width: 2560, height: 2048 },
   files: { src: filesShot.src, width: 2560, height: 2048 },
+  "file-viewer": { src: fileViewerShot.src, width: 2560, height: 2048 },
   "my-work": { src: myWorkShot.src, width: 2560, height: 2048 },
   inbox: { src: inboxShot.src, width: 2560, height: 2048 },
   automations: { src: automationsShot.src, width: 2560, height: 2048 },

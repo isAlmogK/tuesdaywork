@@ -131,7 +131,7 @@ export type BoxItemId =
   | "automations" | "rules" | "runs"
   | "replies" | "email-on-items" | "lead-rules" | "reply-summary" | "mailbox-boards"
   | "form-builder" | "public-forms"
-  | "docs" | "files"
+  | "docs" | "files" | "file-viewer"
   | "connect-ai" | "import" | "activity";
 export type BoxItem = {
   id: BoxItemId;
@@ -316,6 +316,7 @@ export const SECTIONS = {
         items: [
           { id: "docs", term: "Docs", text: "Markdown docs in folders, with links to items that show their status.", alt: "The Field Notes 2.0 launch plan, a doc in the Launch folder, with links to Launch items that show their statuses." },
           { id: "files", term: "Files on items and updates", text: "Drop files on an item or an update, or paste a screenshot. Images show a preview.", alt: "The press kit item's Files tab: a page mock posted in an update, a press release draft and a logo pack from its Files cell, and two screenshots with previews." },
+          { id: "file-viewer", term: "File viewer", text: "Open PDFs, CSV files, Markdown and images without downloading them. Edit a Markdown file and save it in place.", alt: "press-release-draft.md open in the file viewer over the Launch board: its headings, a list and a table, with Edit and Download at the top." },
         ],
       },
       {

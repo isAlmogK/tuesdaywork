@@ -149,7 +149,7 @@ describe("rail tree", () => {
       [board("x", "A", 1), board("deep", "A1", 1), board("y", null, 2), board("top", null, 0.5), board("lost", "gone", 3)],
     );
     w.docs = [{ id: "d", title: "Doc", folderId: "docsOnly" }];
-    w.files = [{ id: "f", name: "File", folderId: null, downloadPath: "/f" }];
+    w.files = [{ id: "f", name: "File", folderId: null }];
     expect(label(railTree(w))).toEqual(["top", { A: ["x", { A1: ["deep"] }] }, "y", "lost"]);
     expect(railTree(ws([folder("A", null, 1)], []))).toEqual([]);
   });

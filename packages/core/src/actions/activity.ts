@@ -6,7 +6,7 @@ import { defineAction } from "../runtime/define.ts";
 import { conflict, notFound } from "../runtime/errors.ts";
 import { ruleLabels } from "./automations.ts";
 import { restoreDoc } from "./docs.ts";
-import { restoreFile } from "./files.ts";
+import { restoreFile, restoreText } from "./files.ts";
 import { restoreFolder } from "./folders.ts";
 
 const Id = z.uuid();
@@ -23,7 +23,7 @@ const toRow = (r: typeof activity.$inferSelect, labels: Map<string, string>) => 
   automationId: r.automationId ?? null, automationLabel: r.automationId ? (labels.get(r.automationId) ?? null) : null,
 });
 
-const UNDOABLE = new Set(["items.update", "items.move", "items.delete", "boards.delete", "folders.delete", "docs.delete", "files.delete"]);
+const UNDOABLE = new Set(["items.update", "items.move", "items.delete", "boards.delete", "folders.delete", "docs.delete", "files.delete", "files.updateText"]);
 const gone = () => conflict("The target no longer exists or can't be restored");
 
 export const activityList = defineAction({
@@ -44,7 +44,7 @@ export const activityList = defineAction({
 
 export const activityUndo = defineAction({
   name: "activity.undo",
-  description: "Undo a change from the activity log. Works for items.update, items.move, items.delete (restores the subitems deleted with the item), boards.delete, folders.delete (restores what it deleted), docs.delete and files.delete (puts the file back in its Files cell). Fails with conflict if the target no longer exists.",
+  description: "Undo a change from the activity log. Works for items.update, items.move, items.delete (restores the subitems deleted with the item), boards.delete, folders.delete (restores what it deleted), docs.delete, files.delete (puts the file back in its Files cell) and files.updateText (unless the file was saved again since). Fails with conflict if the target no longer exists.",
   input: z.object({ activityId: Id }),
   output: z.object({ undone: z.literal(true) }),
   kind: "write",
@@ -98,6 +98,8 @@ export const activityUndo = defineAction({
       restored = (await restoreDoc(ctx, entry.targetId)) ? [{ id: entry.targetId }] : [];
     } else if (entry.action === "files.delete") {
       restored = (await restoreFile(ctx, entry.targetId)) ? [{ id: entry.targetId }] : [];
+    } else if (entry.action === "files.updateText") {
+      restored = (await restoreText(ctx, entry.targetId, after, before)) ? [{ id: entry.targetId }] : [];
     }
     if (restored.length === 0) throw gone();
 

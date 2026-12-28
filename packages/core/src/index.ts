@@ -50,6 +50,7 @@ export { LocalDiskStorage } from "./storage/local-disk.ts";
 export { S3Storage, type S3Options } from "./storage/s3.ts";
 export { BlobStorage, type BlobApi } from "./storage/blob.ts";
 export { storageFromEnv } from "./storage/from-env.ts";
+export { openFile } from "./storage/open-file.ts";
 export { DEFAULT_FILES_DIR, resolveFilesDir } from "./storage/files-dir.ts";
 export { COLUMN_TYPES, columnTypes, GOAL_KINDS, GOAL_STATUSES, GoalValueSchema, type ColumnType, type GoalKind, type GoalValue, type GoalWhere } from "./columns/types.ts";
 export { GoalProgressSchema, MAX_GOALS, type GoalProgress } from "./actions/goals.ts";

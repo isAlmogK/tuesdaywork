@@ -10,7 +10,7 @@ import { columnsConvertToPriority, columnsCreate, columnsDelete, columnsUpdate }
 import { commentsCreate, commentsList } from "./comments.ts";
 import { connectionsDisconnect, connectionsList } from "./connections.ts";
 import { docsCreate, docsDelete, docsGet, docsLinks, docsList, docsUpdate } from "./docs.ts";
-import { filesCreate, filesDelete, filesGet, filesList, filesUpload } from "./files.ts";
+import { filesCreate, filesDelete, filesGet, filesGetText, filesList, filesUpdateText, filesUpload } from "./files.ts";
 import { foldersGet } from "./folder-contents.ts";
 import { workspacesGet } from "./workspace-contents.ts";
 import { workspacesOverview } from "./workspace-overview.ts";
@@ -64,7 +64,7 @@ const all = [
   foldersCreate, foldersUpdate, foldersDelete, foldersList,
   docsCreate, docsGet, docsList, docsUpdate, docsDelete, docsLinks,
   locationsSearch,
-  filesCreate, filesUpload, filesList, filesGet, filesDelete, foldersGet,
+  filesCreate, filesUpload, filesList, filesGet, filesGetText, filesUpdateText, filesDelete, foldersGet,
   importUpload, importStart, importStatus, importStep, importRun,
   automationsList, automationsGet, automationsCreate, automationsUpdate, automationsSetEnabled, automationsDelete, automationsRuns, automationsCreateSenderItem, automationsCheckMail,
   formsList, formsGet, formsCreate, formsUpdate, formsPublish, formsAddQuestion, formsDelete, formsRegenerateToken,

@@ -8,6 +8,7 @@ import { parseSidebarCookie, SIDEBAR_COOKIE } from "@/components/shell/sidebar-s
 import { SupportDialog } from "@/components/shell/support-dialog";
 import { PlanBanner } from "@/components/shell/plan-banner";
 import { parseClosedCookie, WORKSPACES_CLOSED_COOKIE } from "@/components/shell/workspace-open";
+import { FileViewer } from "@/files/file-viewer";
 import { auth, call } from "@/lib/core";
 import { bannerText } from "@/lib/plan-text";
 import { currentPlan, currentSession, requireCaller } from "@/lib/session";
@@ -39,6 +40,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       overlays={<>
         <CommandPalette workspaces={workspaces} teamId={caller.accountId} />
         <RecentTracker workspaces={workspaces} teamId={caller.accountId} />
+        <FileViewer />
         <SupportDialog info={support} teamId={caller.accountId} />
       </>}>
       {children}

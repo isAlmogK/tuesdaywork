@@ -29,6 +29,8 @@ import { MOVE_BOARD_LIMIT, moveTitle, movedMessage } from "../move-to-board";
 import { useDeleteItem } from "../panel/delete-item-button";
 import { useSelection } from "../selection-context";
 import { closeItem } from "../url-actions";
+import { isAtTarget, lowerFirst, moveOptions, type MoveOption } from "../view/group-by";
+import { useView } from "../view/view-context";
 import { rowActions, type RowAction } from "./row-actions";
 import { RowDragContext } from "./row-drag";
 import { itemsLabel } from "./selection";
@@ -46,8 +48,8 @@ export interface RowCommands {
   askDelete(item: Item): void;
   /** "Delete 3 items?", then the Undo toast. */
   askDeleteMany(ids: string[]): void;
-  /** Moves at once, or asks first above 20 items. */
-  moveMany(ids: string[], groupId: string): void;
+  /** Moves to a section (a board group, or a label of the column the view groups by) at once, or asks first above 20 items. */
+  moveMany(ids: string[], to: MoveOption): void;
   /** Opens Move to another board for these items (top-level ones: subitems go with their parent). */
   askMoveToBoard(ids: string[]): void;
   duplicateMany(ids: string[]): void;
@@ -68,6 +70,13 @@ export function useRowCommands(): RowCommands {
   return commands;
 }
 
+/** The sections on screen that rows can move to, for the row menus and the bulk bar. */
+export function useMoveOptions(): MoveOption[] {
+  const { board, itemColumns } = useBoardApi();
+  const { groupBy } = useView();
+  return useMemo(() => moveOptions(groupBy, board, itemColumns), [groupBy, board, itemColumns]);
+}
+
 /**
  * Holds the row menus' and the bulk bar's commands and their confirm dialogs, rendered once per board (not per row).
  * Mount it inside SelectionProvider.
@@ -79,10 +88,10 @@ export function RowCommandsProvider({ children }: { children: ReactNode }) {
   const { clear } = useSelection();
   const deleteItem = useDeleteItem();
   const [deleting, setDeleting] = useState<string[] | null>(null);
-  const [moving, setMoving] = useState<{ ids: string[]; groupId: string } | null>(null);
+  const [moving, setMoving] = useState<{ ids: string[]; to: MoveOption } | null>(null);
   // The dialogs keep their last words while they close.
-  const [deleteCount, setDeleteCount] = useState(0);
-  const [moveWords, setMoveWords] = useState({ count: 0, group: "" });
+  const [deleteWords, setDeleteWords] = useState({ label: "", detail: "" });
+  const [moveWords, setMoveWords] = useState({ count: 0, to: "", detail: "" });
   const busy = useRef(false);
   const router = useRouter();
   // Move to another board: the items asked for, and the team's other boards (asked for on each open).
@@ -107,9 +116,16 @@ export function RowCommandsProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
-  const runMove = useCallback(async (ids: string[], groupId: string) => {
-    if (await bulkMove(ids, groupId)) clear();
-  }, [bulkMove, clear]);
+  const runMove = useCallback(async (ids: string[], { target }: MoveOption) => {
+    if (target.kind === "group") {
+      if (await bulkMove(ids, target.groupId)) clear();
+      return;
+    }
+    // Grouped by a status-like column, moving sets that column, as dragging a row to the section does.
+    const { itemsById, itemColumns } = apiRef.current;
+    const changed = ids.filter((id) => itemsById[id] && !isAtTarget(itemsById[id], target, itemColumns));
+    if (changed.length === 0 || (await bulkUpdate(changed, { [target.columnId]: target.value }))) clear();
+  }, [bulkMove, bulkUpdate, clear]);
 
   const runDelete = useCallback(async (ids: string[]) => {
     const open = new URLSearchParams(window.location.search).get("item");
@@ -147,14 +163,23 @@ export function RowCommandsProvider({ children }: { children: ReactNode }) {
     askDeleteMany: (ids) => {
       if (ids.length === 0 || tooMany(ids)) return;
       setDeleting(ids);
-      setDeleteCount(ids.length);
+      const subitems = Boolean(apiRef.current.itemsById[ids[0]!]?.parentId);
+      setDeleteWords({
+        label: itemsLabel(ids.length, subitems ? "subitem" : "item"),
+        detail: `Their ${subitems ? "updates go" : "subitems and updates go"} with them. You can undo this for a short while.`,
+      });
     },
-    moveMany: (ids, groupId) => {
+    moveMany: (ids, to) => {
       if (ids.length === 0 || tooMany(ids)) return;
       const ordered = inBoardOrder(ids);
-      if (ordered.length <= CONFIRM_MOVE_OVER) return void runMove(ordered, groupId);
-      setMoving({ ids: ordered, groupId });
-      setMoveWords({ count: ordered.length, group: apiRef.current.board.groups.find((g) => g.id === groupId)?.name ?? "the group" });
+      if (ordered.length <= CONFIRM_MOVE_OVER) return void runMove(ordered, to);
+      setMoving({ ids: ordered, to });
+      const { target } = to;
+      const column = target.kind === "value" ? apiRef.current.itemColumns.find((c) => c.id === target.columnId)?.title : undefined;
+      setMoveWords({
+        count: ordered.length, to: to.name,
+        detail: column ? `This changes their ${column}.` : "They go to the end of the group, with their subitems.",
+      });
     },
     askMoveToBoard,
     duplicateMany: (ids) => {
@@ -188,8 +213,8 @@ export function RowCommandsProvider({ children }: { children: ReactNode }) {
       <AlertDialog open={deleting !== null} onOpenChange={(open) => { if (!open) setDeleting(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete {itemsLabel(deleteCount)}?</AlertDialogTitle>
-            <AlertDialogDescription>Their subitems and updates go with them. You can undo this for a short while.</AlertDialogDescription>
+            <AlertDialogTitle>Delete {deleteWords.label}?</AlertDialogTitle>
+            <AlertDialogDescription>{deleteWords.detail}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
@@ -200,12 +225,12 @@ export function RowCommandsProvider({ children }: { children: ReactNode }) {
       <AlertDialog open={moving !== null} onOpenChange={(open) => { if (!open) setMoving(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Move {itemsLabel(moveWords.count)} to {moveWords.group}?</AlertDialogTitle>
-            <AlertDialogDescription>They go to the end of the group, with their subitems.</AlertDialogDescription>
+            <AlertDialogTitle>Move {itemsLabel(moveWords.count)} to {moveWords.to}?</AlertDialogTitle>
+            <AlertDialogDescription>{moveWords.detail}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={() => { if (moving) void runMove(moving.ids, moving.groupId); }}>Move</AlertDialogAction>
+            <AlertDialogAction onClick={() => { if (moving) void runMove(moving.ids, moving.to); }}>Move</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
@@ -312,15 +337,25 @@ function RowMenuItems({ item, onOpen, onRename, kit, bulk }: RowMenuProps & { ki
   const commands = useRowCommands();
   const { selection } = useSelection();
   const drag = use(RowDragContext);
+  const { groupBy } = useView();
+  const options = useMoveOptions();
+  const moveColumn = groupBy.kind === "groups" ? undefined : api.itemColumns.find((c) => c.id === groupBy.columnId);
+  const moveOne = ({ target }: MoveOption) => {
+    if (target.kind === "group") api.moveItem(item.id, target.groupId);
+    else api.updateItem(item.id, { values: { [target.columnId]: target.value } });
+  };
   const ids = bulk && selection.ids.size > 1 && selection.ids.has(item.id) ? [...selection.ids] : null;
   const actions = rowActions(item, {
-    groups: [...api.board.groups].sort((a, b) => a.position - b.position),
+    moves: options.map((o) => ({
+      id: o.id, name: o.name, color: o.color, current: isAtTarget(item, o.target, api.itemColumns),
+      run: () => (ids ? commands.moveMany(ids, o) : moveOne(o)),
+    })),
+    moveLabel: moveColumn ? `Move to ${lowerFirst(moveColumn.title)}` : "Move to group",
     bulkCount: ids?.length ?? 0,
     open: onOpen,
     rename: onRename,
     duplicate: () => (ids ? commands.duplicateMany(ids) : void api.duplicateItem(item.id)),
     copyLink: () => void copyLink(`/boards/${api.board.id}?item=${item.id}`),
-    move: (groupId) => (ids ? commands.moveMany(ids, groupId) : api.moveItem(item.id, groupId)),
     moveToBoard: () => commands.askMoveToBoard(ids ?? [item.id]),
     delete: () => (ids ? commands.askDeleteMany(ids) : commands.askDelete(item)),
     // Only where rows can be reordered (the board's groups): off at the group's ends and while a sort is on.

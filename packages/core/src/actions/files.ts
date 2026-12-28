@@ -4,9 +4,11 @@ import { z } from "zod";
 import { MAX_FILES_PER_CELL } from "../columns/types.ts";
 import { files, folders } from "../db/schema/docs.ts";
 import { columns, items } from "../db/schema/work.ts";
+import { fileKind, isTextKind, MAX_EDIT_CHARS, MAX_TEXT_BYTES } from "../file-kind.ts";
 import { defineAction } from "../runtime/define.ts";
-import { TuesdayError, invalid, notFound } from "../runtime/errors.ts";
+import { TuesdayError, conflict, invalid, notFound } from "../runtime/errors.ts";
 import type { ActionContext } from "../runtime/types.ts";
+import { readText, type StoredText } from "../storage/read-text.ts";
 import { MAX_BASE64_UPLOAD_BYTES, MAX_UPLOAD_BYTES, fileKey } from "../storage/storage.ts";
 import { loadBoard } from "./boards.ts";
 import { loadDoc } from "./docs.ts";
@@ -20,12 +22,13 @@ type FileRow = typeof files.$inferSelect;
 export const FileSchema = z.object({
   id: z.string(), workspaceId: z.string(), itemId: z.string().nullable(), columnId: z.string().nullable(),
   docId: z.string().nullable(), folderId: z.string().nullable(), commentId: z.string().nullable(), emailMessageId: z.string().nullable(), name: z.string(), mime: z.string(), size: z.number(),
-  uploadedBy: z.string().nullable(), createdAt: z.string(), downloadPath: z.string(),
+  uploadedBy: z.string().nullable(), createdAt: z.string(), updatedAt: z.string(), downloadPath: z.string(),
 });
 export type FileInfo = z.infer<typeof FileSchema>;
 export const toFile = (r: FileRow): FileInfo => ({
   id: r.id, workspaceId: r.workspaceId, itemId: r.itemId, columnId: r.columnId, docId: r.docId, folderId: r.folderId,
   commentId: r.commentId, emailMessageId: r.emailMessageId, name: r.name, mime: r.mime, size: r.size, uploadedBy: r.uploadedBy, createdAt: r.createdAt.toISOString(),
+  updatedAt: r.updatedAt.toISOString(),
   downloadPath: `/api/files/${r.id}`,
 });
 
@@ -249,6 +252,100 @@ export const filesGet = defineAction({
     return toFile(await loadFile(ctx, input.fileId));
   },
 });
+
+async function storedText(ctx: ActionContext, file: FileRow): Promise<StoredText> {
+  if (!isTextKind(fileKind(file.mime, file.name))) throw invalid("This file isn't text. Download it instead.");
+  if (!ctx.storage) throw invalid("File storage isn't set up on this server");
+  const stream = await ctx.storage.get(file.storageKey);
+  if (!stream) throw notFound("File");
+  const stored = await readText(stream, MAX_TEXT_BYTES);
+  if (!stored) throw invalid("This file isn't text. Download it instead.");
+  return stored;
+}
+
+/** Why a file's text can't be saved, or null when it can. */
+function readOnly(file: FileRow, stored: StoredText): string | null {
+  if (fileKind(file.mime, file.name) !== "markdown") return "Only Markdown files can be edited.";
+  if (file.commentId) return "Files on a posted update can't be edited.";
+  if (file.emailMessageId) return "This file came with an email and can't be edited.";
+  if (!stored.utf8) return "This file isn't UTF-8 text, so it can't be edited here.";
+  if (stored.truncated || stored.text.length > MAX_EDIT_CHARS) return "This file is over 200,000 characters, so it can't be edited here.";
+  return null;
+}
+
+export const filesGetText = defineAction({
+  name: "files.getText",
+  description: "Read a text file's content: Markdown, CSV, JSON, logs and other plain text. At most the first 1 MB (truncated is true when there is more). editable says whether files.updateText can save it.",
+  input: z.object({ fileId: Id }),
+  output: z.object({ file: FileSchema, text: z.string(), truncated: z.boolean(), editable: z.boolean() }),
+  kind: "read",
+  role: "member",
+  async run(ctx, input) {
+    const file = await loadFile(ctx, input.fileId);
+    const stored = await storedText(ctx, file);
+    return { file: toFile(file), text: stored.text, truncated: stored.truncated, editable: readOnly(file, stored) === null };
+  },
+});
+
+/** A storage key's id. The activity log keeps it in place of the key, for undo. */
+const versionOf = (key: string) => key.slice(key.indexOf("/") + 1);
+/** Strictly later than the stored time, so two saves within one millisecond still differ. */
+const after = (previous: Date) => new Date(Math.max(Date.now(), previous.getTime() + 1));
+
+export const filesUpdateText = defineAction({
+  name: "files.updateText",
+  description: "Replace a Markdown file's whole content (read it with files.getText first). Pass expectedUpdatedAt (the updatedAt you read) to fail with conflict if someone changed it since; leave it out to overwrite. Files on a posted update or from an email can't be changed. activity.undo restores the previous content.",
+  input: z.object({ fileId: Id, text: z.string().min(1).max(MAX_EDIT_CHARS), expectedUpdatedAt: z.iso.datetime({ offset: true }).optional() }),
+  output: FileSchema,
+  kind: "write",
+  role: "member",
+  async run(ctx, input) {
+    await loadFile(ctx, input.fileId);
+    // Locked, so two saves at once can't both pass the check.
+    const [file] = await ctx.tx.select().from(files).where(and(ctx.own(files), eq(files.id, input.fileId), isNull(files.deletedAt))).for("update");
+    if (!file) throw notFound("File");
+    if (input.expectedUpdatedAt && new Date(input.expectedUpdatedAt).getTime() !== file.updatedAt.getTime()) {
+      throw conflict("This file changed since you opened it");
+    }
+    const stored = await storedText(ctx, file);
+    const refused = readOnly(file, stored);
+    if (refused) throw invalid(refused);
+    // readText takes a file with a NUL for something other than text.
+    if (input.text.includes("\0")) throw invalid("The text has a NUL character, which a text file can't hold.");
+
+    // New bytes under a new key: a save that fails leaves the file as it was, and undo points the row back.
+    const bytes = new TextEncoder().encode(stored.bom ? `\uFEFF${input.text}` : input.text);
+    const key = fileKey(randomUUID());
+    await ctx.storage!.put(key, bytes, bytes.length);
+    try {
+      const [row] = await ctx.tx.update(files).set({ storageKey: key, size: bytes.length, updatedAt: after(file.updatedAt) })
+        .where(and(ctx.own(files), eq(files.id, file.id))).returning();
+      await ctx.log({
+        action: "files.updateText", targetType: "file", targetId: file.id,
+        before: { version: versionOf(file.storageKey), size: file.size }, after: { version: versionOf(key), size: bytes.length, name: file.name },
+      });
+      ctx.emit("file.updated", { fileId: file.id, workspaceId: file.workspaceId, itemId: file.itemId, docId: file.docId, folderId: file.folderId });
+      return toFile(row!);
+    } catch (err) {
+      await ctx.storage!.delete(key).catch(() => undefined);
+      throw err;
+    }
+  },
+});
+
+/** Undo of files.updateText. False when the file is gone or its previous bytes are deleted; conflict when it was saved again since. */
+export async function restoreText(ctx: ActionContext, fileId: string, from: Record<string, unknown>, to: Record<string, unknown>): Promise<boolean> {
+  if (typeof from.version !== "string" || typeof to.version !== "string" || typeof to.size !== "number") return false;
+  if (!(await exists(() => loadFile(ctx, fileId)))) return false;
+  const [file] = await ctx.tx.select().from(files).where(and(ctx.own(files), eq(files.id, fileId))).for("update");
+  if (!file) return false;
+  if (file.commentId) throw conflict("This file is on a posted update now, so it can't be changed.");
+  if (file.storageKey !== fileKey(from.version)) throw conflict("This file was saved again after that. Undo the later save first.");
+  const key = fileKey(to.version);
+  if (!(await ctx.storage?.exists(key))) return false;
+  await ctx.tx.update(files).set({ storageKey: key, size: to.size, updatedAt: after(file.updatedAt) }).where(and(ctx.own(files), eq(files.id, fileId)));
+  return true;
+}
 
 export const filesDelete = defineAction({
   name: "files.delete",

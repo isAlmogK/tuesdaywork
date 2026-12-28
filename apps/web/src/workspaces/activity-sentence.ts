@@ -87,6 +87,8 @@ export function activitySentence(e: Entry): string {
     case "files.create":
     case "files.upload":
       return e.item ? `added a file to ${name}` : "added a file";
+    case "files.updateText":
+      return named("edited", "file", text(e.after, "name"));
     case "files.delete":
       return e.item ? `removed a file from ${name}` : "deleted a file";
     case "docs.create":

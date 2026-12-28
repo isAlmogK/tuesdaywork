@@ -59,7 +59,7 @@ Claude, Cursor or Codex work on the same boards you do. You can also run the who
 - **Boards:** workspaces, boards, groups, items and one level of subitems, with table, kanban, calendar and timeline (Gantt) views.
 - **Columns:** 25 types, including status, people, date, timeline, numbers, tags, files, doc, location, formula, rollup and goal.
 - **My Work:** one screen with Focus, what's due, Plan my day, a standup report and your Google Calendar events.
-- **Docs and files:** markdown docs and uploads in folders, with links to items.
+- **Docs and files:** markdown docs and uploads in folders, with links to items. PDFs, CSV files, Markdown and images open in Tuesday, and Markdown files can be edited in place.
 
 **Work together**
 - **Comments** with @mentions, and an **Inbox** with email notifications.

@@ -3,6 +3,7 @@
 import { FileIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { FileLink } from "@/files/file-link";
 import { formatSize } from "@/files/upload";
 import { useUiCall } from "@/lib/call-context";
 import { timeAgo } from "@/lib/time";
@@ -40,9 +41,8 @@ export function ItemFiles({ itemId }: { itemId: string }) {
         const source = fileSource(f, api.board.columns);
         return (
           <li key={f.id} className="border-b border-grid-line last:border-b-0">
-            <a
-              href={image ? `${f.downloadPath}?inline=1` : f.downloadPath}
-              {...(image ? { target: "_blank", rel: "noreferrer" } : {})}
+            <FileLink
+              fileId={f.id}
               className="flex min-h-12 items-center gap-3 rounded-md px-1 py-1.5 hover:bg-row-hover"
             >
               <span className="flex size-10 shrink-0 items-center justify-center">
@@ -58,7 +58,7 @@ export function ItemFiles({ itemId }: { itemId: string }) {
                 </span>
               </span>
               <time dateTime={f.createdAt} className="shrink-0 text-xs tabular-nums text-muted-foreground">{timeAgo(f.createdAt)}</time>
-            </a>
+            </FileLink>
           </li>
         );
       })}

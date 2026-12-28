@@ -18,6 +18,7 @@ import { undoStack } from "@/lib/undo-stack";
 import { useUiCall } from "@/lib/call-context";
 import { editLabel } from "./edit-label";
 import { TEMP_PREFIX, duplicateName, initItems, isTempId, itemsReducer, positionAfter, viewItems, type Op } from "./items-store";
+import { createPlace } from "./new-item";
 import { settingsPatch } from "./settings-patch";
 import { reorderPosition, type DropAnchor, type Reorder } from "./table/reorder";
 import { changesOrder } from "./table/row-drag";
@@ -272,10 +273,9 @@ export function useBoard(initial: BoardData): BoardApi {
       parentId: input.parentId ?? null, name: input.name, position: Math.max(0, ...siblings.map((i) => i.position)) + 1,
       values: input.values ?? {}, createdAt: now, updatedAt: now, createdBy: null, commentCount: 0,
     };
-    const target = input.parentId ? { parentId: input.parentId } : { groupId: input.groupId, ...(input.values ? { values: input.values } : {}) };
     let createdId: string | null = null;
     await runOp({ kind: "create", item }, async () => {
-      const res = await call("items.create", { boardId: item.boardId, name: input.name, ...target });
+      const res = await call("items.create", { boardId: item.boardId, name: input.name, ...createPlace(input) });
       if (res.ok) createdId = res.data.id;
       return res;
     });
@@ -304,15 +304,19 @@ export function useBoard(initial: BoardData): BoardApi {
     return failure ?? { ok: true, data: { undone: true } };
   }, [router, call]);
 
+  /** "3 subitems": a selection is one kind, so its first row names it. */
+  const countLabel = useCallback(
+    (ids: string[]) => itemsLabel(ids.length, itemsRef.current.find((i) => i.id === ids[0])?.parentId ? "subitem" : "item"), []);
+
   const bulkUpdate = useCallback(async (itemIds: string[], values: Record<string, unknown>) => {
     const ids = itemIds.filter((id) => !isTempId(id));
     if (ids.length === 0) return false;
     const keys = Object.keys(values);
     const title = keys.length === 1 ? boardRef.current.columns.find((c) => c.id === keys[0])?.title : undefined;
     const ok = await runOp({ kind: "bulkUpdate", itemIds: ids, values }, () => call("items.bulkUpdate", { itemIds: ids, values }));
-    if (ok) undoStack.push({ label: `changed ${title ?? "values"} on ${itemsLabel(ids.length)}`, undo: () => undoEach(ids, "items.update") });
+    if (ok) undoStack.push({ label: `changed ${title ?? "values"} on ${countLabel(ids)}`, undo: () => undoEach(ids, "items.update") });
     return ok;
-  }, [runOp, call, undoEach]);
+  }, [runOp, call, undoEach, countLabel]);
 
   const bulkMove = useCallback(async (itemIds: string[], groupId: string) => {
     const ids = itemIds.filter((id) => !isTempId(id));
@@ -370,11 +374,12 @@ export function useBoard(initial: BoardData): BoardApi {
   const bulkDelete = useCallback(async (itemIds: string[]) => {
     const ids = itemIds.filter((id) => !isTempId(id));
     if (ids.length === 0) return false;
+    const label = countLabel(ids); // read before they go
     const ok = await runOp({ kind: "bulkDelete", itemIds: ids }, () => call("items.bulkDelete", { itemIds: ids }));
     // undoToast puts the entry on the undo stack itself: the toast's Undo and ⌘Z share it.
-    if (ok) undoToast(`Deleted ${itemsLabel(ids.length)}`, () => undoEach(ids, "items.delete"), "plain", `deleted ${itemsLabel(ids.length)}`);
+    if (ok) undoToast(`Deleted ${label}`, () => undoEach(ids, "items.delete"), "plain", `deleted ${label}`);
     return ok;
-  }, [runOp, call, undoEach]);
+  }, [runOp, call, undoEach, countLabel]);
 
   const duplicateItem = useCallback(async (itemId: string): Promise<string | null> => {
     const original = itemsRef.current.find((i) => i.id === itemId);

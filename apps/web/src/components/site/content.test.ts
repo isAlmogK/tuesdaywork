@@ -207,7 +207,7 @@ test("What's in the box groups its features; Calendar and Timeline end Plan, and
     ["automations", "rules", "runs"],
     ["replies", "email-on-items", "lead-rules", "reply-summary", "mailbox-boards"],
     ["form-builder", "public-forms"],
-    ["docs", "files"],
+    ["docs", "files", "file-viewer"],
     ["connect-ai", "import", "activity"],
   ]);
   const items = box.groups.flatMap((g) => g.items);

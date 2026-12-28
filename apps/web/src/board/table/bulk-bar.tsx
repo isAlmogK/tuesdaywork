@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowRightLeftIcon, CalendarIcon, CircleDotIcon, CopyIcon, SquareArrowRightIcon, Trash2Icon, UserIcon, XIcon, type LucideIcon } from "lucide-react";
-import { useMemo, useRef, useState, type ComponentProps } from "react";
+import { useRef, useState, type ComponentProps } from "react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { isReadOnlyColumn } from "@/columns/meta";
@@ -12,12 +12,13 @@ import type { Column } from "@/lib/types";
 import { useBoardApi } from "../board-context";
 import { useSelection } from "../selection-context";
 import { useView } from "../view/view-context";
-import { useRowCommands } from "./row-menu";
+import { useMoveOptions, useRowCommands } from "./row-menu";
 
 /**
  * The floating bar over the table while rows are selected: the count, Status, Owner and Date (each only when the board
- * has such a column, through that column's own editor), Move to (this board's other groups, then Another board…),
- * Duplicate, Delete and Clear selection. Narrow, the buttons show their icon only, with the same names.
+ * has such a column, through that column's own editor), Move to (the sections the view shows, then Another board…),
+ * Duplicate, Delete and Clear selection. Subitems use their own columns and have no Move to: they go with their parent.
+ * Narrow, the buttons show their icon only, with the same names.
  */
 export function BulkBar() {
   const { selection, clear } = useSelection();
@@ -35,18 +36,19 @@ function BulkBarBody({ ids, count, onClear }: { ids: string[]; count: number; on
   const api = useBoardApi();
   const commands = useRowCommands();
   const { hidden } = useView().view;
+  const subitems = Boolean(api.itemsById[ids[0] ?? ""]?.parentId);
   // Not a column the view hides: a bulk edit must land where the person can see it.
-  const columns = api.itemColumns.filter((c) => !hidden.includes(c.id));
+  const columns = (subitems ? api.subitemColumns : api.itemColumns).filter((c) => !hidden.includes(c.id));
   const editable = (c: Column) => !isReadOnlyColumn(c) && uiFor(c.type)?.Editor !== undefined;
   const status = columns.find((c) => c.type === "status" && !isPriorityLike(c) && editable(c));
   const owner = columns.find((c) => c.type === "people" && editable(c));
   const date = columns.find((c) => c.type === "date" && editable(c));
-  const groups = useMemo(() => [...api.board.groups].sort((a, b) => a.position - b.position), [api.board.groups]);
+  const moves = useMoveOptions();
 
   return (
     <div
       role="group"
-      aria-label="Selected items"
+      aria-label={subitems ? "Selected subitems" : "Selected items"}
       // w-max: an absolute box at left-1/2 would otherwise shrink to half the board and wrap its buttons.
       className="absolute bottom-4 left-1/2 z-20 flex w-max max-w-[calc(100%-2rem)] -translate-x-1/2 flex-wrap items-center justify-center gap-0.5 rounded-lg border bg-popover p-1 text-popover-foreground shadow-md animate-in fade-in-0 slide-in-from-bottom-4 duration-200"
     >
@@ -55,29 +57,31 @@ function BulkBarBody({ ids, count, onClear }: { ids: string[]; count: number; on
       {status ? <ColumnButton column={status} label="Status" icon={CircleDotIcon} ids={ids} /> : null}
       {owner ? <ColumnButton column={owner} label="Owner" icon={UserIcon} ids={ids} /> : null}
       {date ? <ColumnButton column={date} label="Date" icon={CalendarIcon} ids={ids} /> : null}
-      <DropdownMenu modal={false}>
-        <DropdownMenuTrigger asChild>
-          <BarButton label="Move to" icon={ArrowRightLeftIcon} />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="center" side="top">
-          {/* One group: there is nowhere else on this board to go. */}
-          {groups.length > 1 ? (
-            <>
-              {groups.map((g) => (
-                <DropdownMenuItem key={g.id} onSelect={() => commands.moveMany(ids, g.id)}>
-                  <span aria-hidden className="size-3 shrink-0 rounded-sm" style={{ backgroundColor: solidColor(g.color) }} />
-                  <span className="truncate">{g.name}</span>
-                </DropdownMenuItem>
-              ))}
-              <DropdownMenuSeparator />
-            </>
-          ) : null}
-          <DropdownMenuItem onSelect={() => commands.askMoveToBoard(ids)}>
-            <SquareArrowRightIcon />
-            Another board…
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
+      {subitems ? null : (
+        <DropdownMenu modal={false}>
+          <DropdownMenuTrigger asChild>
+            <BarButton label="Move to" icon={ArrowRightLeftIcon} />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="center" side="top">
+            {/* The sections on screen. One group: there is nowhere else on this board to go. */}
+            {moves.length > 1 ? (
+              <>
+                {moves.map((m) => (
+                  <DropdownMenuItem key={m.id} onSelect={() => commands.moveMany(ids, m)}>
+                    <span aria-hidden className="size-3 shrink-0 rounded-sm" style={{ backgroundColor: solidColor(m.color) }} />
+                    <span className="truncate">{m.name}</span>
+                  </DropdownMenuItem>
+                ))}
+                <DropdownMenuSeparator />
+              </>
+            ) : null}
+            <DropdownMenuItem onSelect={() => commands.askMoveToBoard(ids)}>
+              <SquareArrowRightIcon />
+              Another board…
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
       <BarButton label="Duplicate" icon={CopyIcon} onClick={() => commands.duplicateMany(ids)} />
       <BarButton label="Delete" icon={Trash2Icon} destructive onClick={() => commands.askDeleteMany(ids)} />
       <span aria-hidden className="mx-1 h-5 w-px bg-border" />

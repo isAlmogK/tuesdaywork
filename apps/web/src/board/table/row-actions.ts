@@ -1,5 +1,5 @@
 import { ArrowDownIcon, ArrowRightLeftIcon, ArrowUpIcon, CopyIcon, Link2Icon, PanelRightOpenIcon, PencilIcon, SquareArrowRightIcon, Trash2Icon, type LucideIcon } from "lucide-react";
-import type { Group, Item } from "@/lib/types";
+import type { Item } from "@/lib/types";
 import { itemsLabel } from "./selection";
 
 /**
@@ -7,13 +7,15 @@ import { itemsLabel } from "./selection";
  * board and delete act on the whole selection; otherwise on this row.
  */
 export interface RowActionContext {
-  groups: Pick<Group, "id" | "name" | "color">[];
+  /** The sections the view shows (moveOptions): the board's groups, or a status-like column's labels. */
+  moves: { id: string; name: string; color: string; current: boolean; run(): void }[];
+  /** "Move to group", or "Move to status" and the like. */
+  moveLabel: string;
   bulkCount: number;
   open(): void;
   rename(): void;
   duplicate(): void;
   copyLink(): void;
-  move(groupId: string): void;
   /** Opens the Move to another board dialog. */
   moveToBoard(): void;
   delete(): void;
@@ -33,27 +35,27 @@ export type RowAction =
 
 /** The list both row menus draw: the ⋯ dropdown and the right-click menu. */
 export function rowActions(item: Item, ctx: RowActionContext): RowAction[] {
-  const groupsMenu = (label: string, current: string | null, board?: { label: string; icon: LucideIcon; run(): void }): RowAction => ({
-    kind: "groups", key: "move", label, icon: ArrowRightLeftIcon,
-    groups: ctx.groups.map((g) => ({ id: g.id, name: g.name, color: g.color, current: g.id === current, run: () => ctx.move(g.id) })),
-    board,
+  const groupsMenu = (label: string, groups: RowActionContext["moves"], board?: { label: string; icon: LucideIcon; run(): void }): RowAction => ({
+    kind: "groups", key: "move", label, icon: ArrowRightLeftIcon, groups, board,
   });
   const separator: RowAction = { kind: "separator", key: "sep" };
 
+  const subitem = item.parentId !== null;
+
   if (ctx.bulkCount > 1) {
-    const count = itemsLabel(ctx.bulkCount);
+    const count = itemsLabel(ctx.bulkCount, subitem ? "subitem" : "item");
     return [
-      // One group: nowhere else on this board to go, so the entry goes straight to the board move.
-      ctx.groups.length > 1
-        ? groupsMenu(`Move ${count} to`, null, { label: "Another board…", icon: SquareArrowRightIcon, run: ctx.moveToBoard })
-        : { kind: "action", key: "board", label: `Move ${count} to board…`, icon: SquareArrowRightIcon, run: ctx.moveToBoard },
+      // Subitems move with their parent. One group: nowhere else on this board to go, so the entry goes straight to
+      // the board move.
+      ...(subitem ? [] : [ctx.moves.length > 1
+        ? groupsMenu(`Move ${count} to`, ctx.moves.map((m) => ({ ...m, current: false })), { label: "Another board…", icon: SquareArrowRightIcon, run: ctx.moveToBoard })
+        : { kind: "action", key: "board", label: `Move ${count} to board…`, icon: SquareArrowRightIcon, run: ctx.moveToBoard } satisfies RowAction]),
       { kind: "action", key: "duplicate", label: `Duplicate ${count}`, icon: CopyIcon, run: ctx.duplicate },
       separator,
       { kind: "action", key: "delete", label: `Delete ${count}`, icon: Trash2Icon, destructive: true, run: ctx.delete },
     ];
   }
 
-  const subitem = item.parentId !== null;
   const steps = ctx.steps;
   const stepActions: RowAction[] = subitem || !steps ? [] : [
     { kind: "action", key: "up", label: "Move up", icon: ArrowUpIcon, disabled: !steps.up, run: () => steps.run(-1) },
@@ -65,7 +67,7 @@ export function rowActions(item: Item, ctx: RowActionContext): RowAction[] {
     ...(subitem ? [] : [{ kind: "action", key: "duplicate", label: "Duplicate", icon: CopyIcon, run: ctx.duplicate } satisfies RowAction]),
     { kind: "action", key: "link", label: "Copy link", icon: Link2Icon, run: ctx.copyLink },
     ...stepActions,
-    ...(subitem || ctx.groups.length < 2 ? [] : [groupsMenu("Move to group", item.groupId)]),
+    ...(subitem || ctx.moves.length < 2 ? [] : [groupsMenu(ctx.moveLabel, ctx.moves)]),
     // A subitem moves with its parent.
     ...(subitem ? [] : [{ kind: "action", key: "board", label: "Move to board…", icon: SquareArrowRightIcon, run: ctx.moveToBoard } satisfies RowAction]),
     separator,

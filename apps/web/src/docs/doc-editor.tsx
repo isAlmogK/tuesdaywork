@@ -10,6 +10,7 @@ import { InlineEdit } from "@/components/inline-edit";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { DropZone, UploadButton } from "@/files/drop-zone";
+import { FileLink } from "@/files/file-link";
 import { uploadFile } from "@/files/upload";
 import { timeAgo } from "@/lib/time";
 import type { DocDetail, FileInfo, Item, ItemLink } from "@/lib/types";
@@ -388,7 +389,7 @@ export function DocEditor({ initial, files: initialFiles }: { initial: DocDetail
         {files.length ? (
           <ul aria-label="Attached files" className="mt-2 flex flex-wrap gap-3">
             {files.map((f) => (
-              <li key={f.id}><a href={f.downloadPath} className="text-sm underline-offset-2 hover:underline">{f.name}</a></li>
+              <li key={f.id}><FileLink fileId={f.id} className="text-sm underline-offset-2 hover:underline">{f.name}</FileLink></li>
             ))}
           </ul>
         ) : (

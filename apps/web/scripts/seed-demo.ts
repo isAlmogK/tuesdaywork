@@ -32,6 +32,32 @@ const SLUG = "lumen-demo-studio";
 const SIDE_SLUG = `${SLUG}-side`;
 const EMAIL_DOMAIN = "demo.test";
 
+/** The press kit's Markdown file, which the landing page shows in the file viewer. */
+const PRESS_RELEASE = `# Field Notes 2.0
+
+Sync that never loses a note, even when you write offline.
+
+## What's new
+
+- **Offline first.** Write on a plane, and your notes merge when you land.
+- **Shared notebooks.** Edit together, with every change signed.
+- **Faster search.** Results appear as you type.
+
+## Press kit
+
+| File | Use it for |
+| --- | --- |
+| editor-hero.png | The top of your story |
+| sync-in-action.png | The section on offline work |
+| logo-pack.zip | Light and dark backgrounds |
+
+## Before we send it
+
+- [x] Pick the lead screenshot
+- [x] Export the logo pack
+- [ ] Add a quote from a beta reader
+`;
+
 async function ensureDatabase() {
   const admin = new URL(url);
   admin.pathname = "/postgres";
@@ -205,7 +231,7 @@ const THIS_WEEK: LaunchItem[] = [
       { name: "editor-hero.png", by: "priya", image: "#2563eb" },
       { name: "sync-in-action.png", by: "priya", image: "#7c3aed" },
       { name: "logo-pack.zip", by: "priya", text: "Field Notes logo pack: mark, wordmark, light and dark." },
-      { name: "press-release-draft.md", by: "maya", text: "# Field Notes 2.0\n\nSync that never loses a note.\n" },
+      { name: "press-release-draft.md", by: "maya", text: PRESS_RELEASE },
     ],
     comments: [
       { by: "priya", body: "@Maya Okafor the logo pack and two editor screenshots are up. Which one leads the press page?", mentionsMaya: true },

@@ -6,7 +6,7 @@ import {
 
 const file = (id: string, over: Partial<FileInfo> = {}): FileInfo => ({
   id, workspaceId: "w", itemId: "i", columnId: null, docId: null, folderId: null, commentId: null, emailMessageId: null, name: `${id}.txt`, mime: "text/plain",
-  size: 1, uploadedBy: null, createdAt: "2026-11-27T00:00:00.000Z", downloadPath: `/api/files/${id}`, ...over,
+  size: 1, uploadedBy: null, createdAt: "2026-11-27T00:00:00.000Z", updatedAt: "2026-11-27T00:00:00.000Z", downloadPath: `/api/files/${id}`, ...over,
 });
 const upload = (key: string, status: Upload["status"], fileId?: string): Upload => ({ key, file: new File(["x"], `${key}.txt`), status, fileId });
 

@@ -23,8 +23,8 @@ export function AddItemRow({ group, template, target, parentId }: { group: Group
           "focus-within:ring-2 focus-within:ring-inset focus-within:ring-cell-focus",
           STICKY_EDGE,
           // Lines the placeholder up with the item names (after the handle's slot, the checkbox and the subitems toggle,
-          // which is 44px wide on a touch screen) or the subitem names (the block is indented).
-          parentId ? "pl-3" : "pl-[74px] pointer-coarse:pl-24",
+          // which is 44px wide on a touch screen) or the subitem names (after their checkbox).
+          parentId ? "pl-8" : "pl-[74px] pointer-coarse:pl-24",
         )}
       >
         <GroupBar color={group.color} />

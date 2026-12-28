@@ -7,6 +7,7 @@ import { EditorContent, NodeViewWrapper, ReactNodeViewRenderer, type ReactNodeVi
 import { exitSuggestion, Suggestion, type SuggestionKeyDownProps, type SuggestionProps } from "@tiptap/suggestion";
 import { createContext, type MouseEvent, useContext, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import type { UiCaller } from "@/lib/call-context";
 import type { Item, ItemLink } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { uiCall } from "@/server/ui-call";
@@ -16,7 +17,7 @@ import { docExtensions, ItemLinkNode, pickedItemLink } from "./live-markdown";
 
 const PICKER_WIDTH = 288; // w-72
 const OPTION_HEIGHT = 28;
-const TOO_LONG = "This doc is too long to save. Remove some text.";
+const TOO_LONG = "This is too long to save. Remove some text.";
 
 const LinksContext = createContext<Record<string, ItemLink | null>>({});
 
@@ -43,7 +44,8 @@ const ItemLinkChip = ItemLinkNode.extend({
 
 const pickerKey = new PluginKey("itemPicker");
 
-interface PickerHandlers {
+interface PickerOptions {
+  call: UiCaller;
   render: () => {
     onStart: (p: SuggestionProps<Item, Item>) => void;
     onUpdate: (p: SuggestionProps<Item, Item>) => void;
@@ -53,12 +55,13 @@ interface PickerHandlers {
 }
 
 /** `@` + text searches items; picking one inserts an item link and a space. */
-const ItemPicker = Extension.create<PickerHandlers>({
+const ItemPicker = Extension.create<PickerOptions>({
   name: "itemPicker",
   addOptions() {
-    return { render: () => ({ onStart: () => {}, onUpdate: () => {}, onExit: () => {}, onKeyDown: () => false }) };
+    return { call: uiCall, render: () => ({ onStart: () => {}, onUpdate: () => {}, onExit: () => {}, onKeyDown: () => false }) };
   },
   addProseMirrorPlugins() {
+    const { call } = this.options;
     return [
       Suggestion<Item, Item>({
         editor: this.editor,
@@ -67,7 +70,7 @@ const ItemPicker = Extension.create<PickerHandlers>({
         minQueryLength: 1,
         debounce: 150,
         items: async ({ query }) => {
-          const res = await uiCall("items.search", { query, limit: 8 });
+          const res = await call("items.search", { query, limit: 8 });
           return res.ok ? res.data.items : [];
         },
         command: ({ editor, range, props: item }) => {
@@ -93,24 +96,30 @@ interface Picker {
 /**
  * The live doc body: type and see formatting, stored as markdown. `body` is read once, when it mounts (remount it
  * with a new key to load other markdown). Every change calls `onChange` with the new markdown, unless it's over
- * `maxLength`.
+ * `maxLength`: then `onTooLong(true)`, and `onTooLong(false)` once it fits again. `call` is the team whose items `@` finds.
  */
-export function LiveEditor({ body, links, maxLength, onChange }: {
+export function LiveEditor({ body, links, maxLength, onChange, onTooLong, readOnly = false, call = uiCall, label = "Doc body" }: {
   body: string;
   links: Record<string, ItemLink | null>;
   maxLength: number;
   onChange: (body: string) => void;
+  onTooLong?: (tooLong: boolean) => void;
+  readOnly?: boolean;
+  call?: UiCaller;
+  label?: string;
 }) {
   const pane = useRef<HTMLDivElement>(null);
   const [picker, setPicker] = useState<Picker | null>(null);
   const pickerRef = useRef<Picker | null>(null);
   const onChangeRef = useRef(onChange);
+  const onTooLongRef = useRef(onTooLong);
   const last = useRef(body); // the markdown last sent, or loaded
   const tooLong = useRef(false);
 
   useEffect(() => {
     onChangeRef.current = onChange;
-  }, [onChange]);
+    onTooLongRef.current = onTooLong;
+  }, [onChange, onTooLong]);
 
   function showPicker(next: Picker | null) {
     pickerRef.current = next;
@@ -160,6 +169,7 @@ export function LiveEditor({ body, links, maxLength, onChange }: {
     ...docExtensions({ itemLink: ItemLinkChip }),
     Placeholder.configure({ placeholder: "Write here. Type @ to link an item." }),
     ItemPicker.configure({
+      call,
       render: () => ({
         onStart: (p) => handlers.current.update(p),
         onUpdate: (p) => handlers.current.update(p),
@@ -179,7 +189,7 @@ export function LiveEditor({ body, links, maxLength, onChange }: {
       attributes: {
         role: "textbox",
         "aria-multiline": "true",
-        "aria-label": "Doc body",
+        "aria-label": label,
         class: "markdown min-h-64 outline-none",
       },
       handleDOMEvents: {
@@ -196,8 +206,10 @@ export function LiveEditor({ body, links, maxLength, onChange }: {
       if (md.length > maxLength) {
         if (!tooLong.current) toast.error(TOO_LONG);
         tooLong.current = true;
+        onTooLongRef.current?.(true);
         return;
       }
+      if (tooLong.current) onTooLongRef.current?.(false);
       tooLong.current = false;
       onChangeRef.current(md);
     },
@@ -205,6 +217,9 @@ export function LiveEditor({ body, links, maxLength, onChange }: {
       if (pickerRef.current) exitSuggestion(ed.view, pickerKey);
     },
   }, []);
+  useEffect(() => {
+    editor?.setEditable(!readOnly, false);
+  }, [editor, readOnly]);
 
   return (
     <div ref={pane} className="relative h-full min-h-0 overflow-y-auto">

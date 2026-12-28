@@ -12,7 +12,7 @@ import { RowContextMenu } from "./row-menu";
 import { TableCell } from "./table-cell";
 
 /**
- * checked: the row is in the selection (top-level rows only). dimmed: the row is being dragged. Memoised: checking one
+ * checked: the row is in the selection. dimmed: the row is being dragged. Memoised: checking one
  * row re-renders that row alone, as the table passes each row its own booleans and stable callbacks.
  */
 export const ItemRow = memo(function ItemRow({ row, columns, template, grid, checked, dimmed = false, onCheck, onToggleExpand }: {
@@ -34,8 +34,7 @@ export const ItemRow = memo(function ItemRow({ row, columns, template, grid, che
     >
       <div
         role="row"
-        // Top-level rows can be selected (their checkbox); subitem rows can't, so they say nothing.
-        aria-selected={row.depth === 0 ? checked : undefined}
+        aria-selected={checked}
         // The row's tint (active or selected): hover-only controls show and avatar rings match it.
         data-selected={tinted || undefined}
         className={cn("group/row grid h-full border-b border-grid-line", tinted ? "bg-row-selected" : "hover:bg-row-hover", dimmed && "opacity-50")}

@@ -29,7 +29,8 @@ const HANDLE = "opacity-0 group-hover/row:opacity-100 group-data-[selected]/row:
 
 /**
  * The sticky first cell. A top-level row starts with its drag handle (in a 16px slot, data-slot="row-handle"), then its
- * checkbox, the subitems toggle, the name, its update bubble and the ⋯ menu. A subitem row has the name, bubble and ⋯.
+ * checkbox, the subitems toggle, the name, its update bubble and the ⋯ menu. A subitem row has the checkbox, name,
+ * bubble and ⋯.
  * tinted: the row is the active one or a selected one, so the sticky cell repeats its tint.
  */
 export function NameCell({ row, grid, tinted, checked, onCheck, onToggleExpand }: {
@@ -62,33 +63,31 @@ export function NameCell({ row, grid, tinted, checked, onCheck, onToggleExpand }
     >
       <GroupBar color={row.group.color} />
       {row.depth === 0 ? (
-        <>
-          {/* The drag handle's slot. A row still saving has no handle, as it has no checkbox. */}
-          <span data-slot="row-handle" className="flex w-4 shrink-0 items-center justify-center self-stretch">
-            {drag?.enabled && !temp ? <RowHandle item={item} drag={drag} /> : null}
-          </span>
-          <span className="flex size-4 shrink-0 items-center">
-            {temp ? null : (
-              <Checkbox
-                checked={checked}
-                aria-label={`Select ${item.name}`}
-                // The hit area reaches 4px sideways only, so it never covers the handle's slot. On a touch screen (no
-                // handle) it is 44px: over the handle's slot to the left, up to the subitems toggle on the right.
-                className={cn("after:-inset-x-1 pointer-coarse:after:-start-6 pointer-coarse:after:-end-1 pointer-coarse:after:-inset-y-3.5", !checked && REVEAL)}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onCheck(item.id, e.shiftKey);
-                  // By mouse, the row becomes the active one and the grid takes focus, so x, the arrows and Esc work
-                  // straight away. By keyboard (Space), focus stays on the checkbox.
-                  if (e.detail > 0) grid.select(cursor);
-                }}
-                // Shift-click would extend the page's text selection.
-                onMouseDown={(e) => { if (e.shiftKey) e.preventDefault(); }}
-              />
-            )}
-          </span>
-        </>
+        // The drag handle's slot. A row still saving has no handle, as it has no checkbox.
+        <span data-slot="row-handle" className="flex w-4 shrink-0 items-center justify-center self-stretch">
+          {drag?.enabled && !temp ? <RowHandle item={item} drag={drag} /> : null}
+        </span>
       ) : null}
+      <span className="flex size-4 shrink-0 items-center">
+        {temp ? null : (
+          <Checkbox
+            checked={checked}
+            aria-label={`Select ${item.name}`}
+            // The hit area reaches 4px sideways only, so it never covers the handle's slot. On a touch screen (no
+            // handle) it is 44px: over the handle's slot to the left, up to the subitems toggle on the right.
+            className={cn("after:-inset-x-1 pointer-coarse:after:-start-6 pointer-coarse:after:-end-1 pointer-coarse:after:-inset-y-3.5", !checked && REVEAL)}
+            onClick={(e) => {
+              e.stopPropagation();
+              onCheck(item.id, e.shiftKey);
+              // By mouse, the row becomes the active one and the grid takes focus, so x, the arrows and Esc work
+              // straight away. By keyboard (Space), focus stays on the checkbox.
+              if (e.detail > 0) grid.select(cursor);
+            }}
+            // Shift-click would extend the page's text selection.
+            onMouseDown={(e) => { if (e.shiftKey) e.preventDefault(); }}
+          />
+        )}
+      </span>
       {row.depth === 0 ? (
         <button
           type="button"

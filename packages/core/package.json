@@ -12,7 +12,8 @@
     "./form-text": "./src/form-text.ts",
     "./my-work-merge": "./src/my-work-merge.ts",
     "./computed": "./src/computed/index.ts",
-    "./email-text": "./src/email-text.ts"
+    "./email-text": "./src/email-text.ts",
+    "./file-kind": "./src/file-kind.ts"
   },
   "scripts": {
     "test": "vitest run",

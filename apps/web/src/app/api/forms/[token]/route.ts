@@ -1,5 +1,5 @@
 import { type FormUpload, incomingKey } from "@tuesday/core";
-import { FORM_CLOSED, FORM_SAVE_FAILED } from "@tuesday/core/form-text";
+import { FORM_CHECK_FAILED, FORM_CLOSED, FORM_LIMITED, FORM_SAVE_FAILED } from "@tuesday/core/form-text";
 import type { NextRequest } from "next/server";
 import { clientIp, parseSubmission } from "@/forms/render";
 import { getCaller, loadPublicForm, submitPublicForm, verifyUploadToken } from "@/lib/core";
@@ -50,6 +50,10 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   switch (result.reason) {
     case "invalid":
       return failureResponse({ ok: false, code: "invalid", message: "Check the highlighted answers.", details: { fields: result.fields } });
+    case "check":
+      return failureResponse({ ok: false, code: "invalid", message: FORM_CHECK_FAILED });
+    case "limited":
+      return failureResponse({ ok: false, code: "rate_limited", message: FORM_LIMITED });
     case "unavailable":
       return failureResponse({ ok: false, code: "not_found", message: FORM_CLOSED });
     case "sign_in":

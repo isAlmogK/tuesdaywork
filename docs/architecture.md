@@ -629,14 +629,19 @@ its own progress and status from the team's other boards. There is no Goals page
   `components/empty-state.tsx`: with `art` (a picture from `components/empty-art.tsx`) it is a centred full-page
   empty state (Inbox, My Work, a board without groups or a kanban without items); without, a quiet line.
 - Board rows, in the table:
-  - Selection: `board/table/selection.ts` is pure (`Selection` `{ ids, anchor }`, `toggleOne`, `selectRange`, `setMany`,
-    `prune`). `SelectionProvider` / `useSelection` (`board/selection-context.tsx`) holds one per board, mounted around
+  - Selection: `board/table/selection.ts` is pure (`Selection` `{ ids, anchor }`, `checkRow`, `setItems`,
+    `extendTo`, `prune`). `SelectionProvider` / `useSelection` (`board/selection-context.tsx`) holds one per board, mounted around
     the Table view only, so switching view or board forgets it; `board-table.tsx` prunes it whenever `api.items`
-    changes. Rows are `memo`ised and get a boolean `checked`; only top-level saved items are selectable.
+    changes. Rows are `memo`ised and get a boolean `checked`. Saved items and the subitems of expanded ones are
+    selectable, one kind at a time: ticking the other kind starts a new selection, and folding a parent drops its
+    subitems. For subitems the bulk bar uses the subitem columns and has no Move to.
   - Commands: `RowCommandsProvider` (`board/table/row-menu.tsx`) is mounted once per board and holds the Delete and
     Move to confirms; the ⋯ menu, the right-click menu (`components/ui/context-menu.tsx`) and the bulk bar
     (`board/table/bulk-bar.tsx`) all call it. `rowActions` (`row-actions.ts`) builds the menu's items. `use-board.ts`
     has `bulkUpdate`, `bulkMove`, `bulkDelete`, `duplicateItem`, `moveItemsTo` and `moveToBoard`.
+    Move to offers the sections the view shows (`moveOptions` in `view/group-by.ts`): the board's groups, or, grouped by
+    a status-like column, its labels, where moving sets that column (`moveTarget`, as a drag does). Grouped by people, a
+    dropdown or a date it offers only another board, so a move never lands in a group the person can't see.
     Move to another board: `askMoveToBoard(ids)` keeps top-level items in board order (at most `MOVE_BOARD_LIMIT`,
     50), loads the team's other boards with the `teamBoards` server function (`server/team-boards.ts`:
     `workspaces.list` and `boards.list` as the active team, which a board page always is) and opens `MoveToBoardDialog`
@@ -894,7 +899,8 @@ Code: `packages/core/src/plans/`.
   (owners, type the name) and Settings → Preferences has Delete my account (type your email address).
 - **File bytes.** Deleting a file, item, board, doc or folder keeps its bytes for 30 days (undo), then `purgeFiles`
   removes bytes and row. A trigger on `files` (migration `0056`) writes the storage key of every deleted file row,
-  cascades included, to `removed_files`, so a workspace, group or column deleted for good loses its bytes too. Without
+  cascades included, to `removed_files`, so a workspace, group or column deleted for good loses its bytes too. Migration
+  `0060` does the same for the key a Markdown edit replaces. Without
   storage nothing is purged.
 
 ## Notices and the hourly job
@@ -1505,8 +1511,8 @@ Replies work (see "Replies" below) a mailbox can feed several boards, and replie
     never sees other people's unposted drafts.
   - Web: the update composer (`board/panel/comments.tsx`, helpers in `attachments.ts`) attaches by the "Attach files"
     paperclip, a drop on the box or pasting images; each file uploads at once as a draft, shown as a chip with Retry
-    on failure. A posted update shows images (PNG, JPEG, GIF, WebP, AVIF) as thumbnails that open in a new tab and
-    other files as chips that download. The item panel's tabs are Updates · Files · Activity (Emails after Updates when
+    on failure. A posted update shows images (PNG, JPEG, GIF, WebP, AVIF) as thumbnails and
+    other files as chips; each opens in the file viewer. The item panel's tabs are Updates · Files · Activity (Emails after Updates when
     the item shows email); the Files tab (`item-files.tsx`) says where each file is: "In <column title>", "In a Files
     column" (the column is gone), "In an update" or "On this item". Another team's item in My Work refuses attaching
     with the usual toast.
@@ -1527,7 +1533,26 @@ Replies work (see "Replies" below) a mailbox can feed several boards, and replie
     and the Files tab.
 - Downloads: `GET /api/files/{id}` (session or Bearer) runs `files.get`. On R2 it answers 302 to a presigned URL that
   lasts 5 minutes (`Cache-Control: private, no-store`). On local disk it streams the bytes with `Content-Disposition`,
-  `nosniff` and `CSP: sandbox`. Only PNG, JPEG, GIF, WebP and AVIF show inline (`?inline=1`).
+  `nosniff` and `CSP: sandbox`. Only PNG, JPEG, GIF, WebP, AVIF and PDF show inline (`?inline=1`, `inlineType` in
+  `server/download.ts`). An inline PDF gets `frame-ancestors 'self'` in place of `sandbox`, which stops the browser's
+  PDF viewer. The route and the zip export read through core's `openFile(deps, caller, fileId)`, which runs `files.get`'s
+  checks and returns the row's `storage_key`; no action returns a key.
+- File viewer (`apps/web/src/files`): `FileLink` (sidebar, folder and
+  workspace pages, Files tab, updates, Files cells, a doc's files) sets `?file=<id>`, and `FileViewer`, mounted once in
+  the signed-in layout, shows it. `@tuesday/core/file-kind` decides from type then name: Markdown, CSV or TSV table
+  (first 1,000 rows), plain text, image, PDF (an "Open PDF" button on a phone), or "No preview for this file". Word,
+  Excel, SVG and HTML have no preview. A file on another team's item reads as that team (`viewer-store.ts`); its images,
+  PDFs and downloads need a switch to that team.
+- File text: `files.getText` returns up to 1 MB and `editable`. `files.updateText` replaces a Markdown file's content
+  with `expectedUpdatedAt` checked under a row lock (`conflict`). Files on a posted update or from an email, over 200,000
+  characters or not UTF-8 are read-only. A save writes a fresh `files/{uuid}` key and points the row at it, so a failed
+  save keeps the old content; `activity.undo` points it back (`conflict` if saved again since, or posted on an update). A byte
+  order mark is left out of the text and kept in the file. A trigger (migration
+  `0060`) notes the replaced key in `removed_files`, and `purgeFiles` deletes those bytes after 30 days.
+- Editing (`file-editor.tsx`, loaded on demand) uses the docs Live editor or a Markdown box. `liveSafe` runs the text
+  through the Live editor's reader and writer first; if anything would be lost (front matter, HTML, footnotes, link
+  definitions, maths, alerts, wiki links), Live is off. Nothing autosaves: Save or ⌘S, and leaving with unsaved changes
+  asks. While a save runs the editor is locked, and a reload never replaces text being written.
 - Folder, doc and file deletes are soft and undoable (`activity.undo`). Recursive folder delete records the folder, board,
   doc and file ids it deleted, and undo restores exactly those. Undoing a file delete checks the parent: a gone folder falls back
   to the workspace root; a gone doc or item, or a full Files cell (50), makes the undo a `conflict`.
@@ -1592,7 +1617,7 @@ Replies work (see "Replies" below) a mailbox can feed several boards, and replie
     stored bytes on disk.
   - A crash between storing bytes and committing can leave orphaned bytes. There is no sweep.
   - A deployment with `idle_in_transaction_session_timeout` set could cut a long `import.run`.
-  - The Playwright journey (`e2e/docs-files-import.spec.ts`) runs in CI only.
+  - The Playwright journeys (`e2e/docs-files-import.spec.ts`, `e2e/file-viewer.spec.ts`) run in CI only.
 
 ## Exports
 Everything a team has can leave as ordinary files.
@@ -1924,7 +1949,9 @@ replies, the Replies tab) and B (labels, rules, the summary).
   the page loaded (a load time signed with `BETTER_AUTH_SECRET`), at most 5 a minute from one IP and 100 an hour for
   each form (counted in `form_submissions`), upload starts at most 30 an IP in 10 minutes and 500 a form in an
   hour (`form_upload_starts`, see Uploads), and Cloudflare Turnstile (`forms/turnstile.tsx`, shared with sign-in) when `TURNSTILE_SITE_KEY` and
-  `TURNSTILE_SECRET_KEY` are both set. A failed check answers like a success, makes no item and logs one warning
+  `TURNSTILE_SECRET_KEY` are both set. The page waits for the Turnstile check (`addToken` in `forms/turnstile-token.ts`)
+  and sends nothing until it passes; a refused check, or a submission over a limit, comes back as an error with the
+  answers kept, because real people hit those too. The honeypot and fill time answer like a success. Each makes no item and logs one warning
   (`[tuesday] form <id>: submission dropped (<reason>)`) without the answers; wrong answers (including a hidden choice,
   "Choose one of the choices shown.") come back as field errors. Answers are checked with each column type's own
   validation (Phone takes an extension like "ext 2", "x3" or "#204"; the page checks phones with the same
